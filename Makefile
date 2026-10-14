@@ -8,7 +8,9 @@
 #   make run            # 跑一颗 core 的生成/编译/对拍（需 PYC_COMPILER_ROOT）
 #   make tools-help     # 列出所有 flows/tools/verify_* 与 summarize_*
 
-PY ?= python3
+# 自动挑选一个 >= 3.10 的 python（工具用了 zip(strict=True)）；可用 PY=... 覆盖。
+# 探测顺序：python3.12 → python3.11 → python3.10 → 当前默认 python3。
+PY := $(if $(PY),$(PY),$(shell cmd=python3.12; command -v $$cmd >/dev/null 2>&1 && echo $$cmd || { cmd=python3.11; command -v $$cmd >/dev/null 2>&1 && echo $$cmd || { cmd=python3.10; command -v $$cmd >/dev/null 2>&1 && echo $$cmd || echo python3; }; }))
 PYC_COMPILER_ROOT ?=
 PYC_IBEX_PROGRAM ?= rv32i_smoke
 PWD := $(shell pwd)
@@ -38,14 +40,16 @@ check:
 test:
 	@test "$(PY_MAJ)" -gt 3 -o \( "$(PY_MAJ)" -eq 3 -a "$(PY_MIN)" -ge 10 \) || \
 		{ echo "需要 Python >= 3.10（当前 $(PY_VER)）；用 PY=python3.12 重跑"; exit 1; }
+	@$(PY) -c 'import pytest' 2>/dev/null || \
+		{ echo "未安装 pytest（$(PY)）；可用 make venv-test 自动建 venv 装 pytest，或 pip install pytest"; exit 1; }
 	@echo "== [test] pytest (python $(PY_VER)) =="
 	$(PY) -m pytest -q $(PWD)/tests
 
-# 用 venv 跑测试（不污染系统环境）
+# 用 venv 跑测试（不污染系统环境，用自动探测的 $(PY) >= 3.10）
 venv-test:
-	@python3 -c 'import sys; assert sys.version_info >= (3,10)' 2>/dev/null || \
-		{ echo "系统 python3 < 3.10；请用 python3.12 或先建一个 3.10+ venv"; exit 1; }
-	@test -d .venv || python3 -m venv .venv
+	@$(PY) -c 'import sys; assert sys.version_info >= (3,10)' 2>/dev/null || \
+		{ echo "没有可用的 Python >= 3.10；请先装 python3.12/3.11 或用 PY=<path> 指定"; exit 1; }
+	@test -d .venv || $(PY) -m venv .venv
 	@.venv/bin/pip install -q pytest 2>/dev/null || true
 	.venv/bin/python -m pytest -q $(PWD)/tests
 

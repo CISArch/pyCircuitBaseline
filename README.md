@@ -71,20 +71,25 @@ export PYCC=/path/to/pycc
 # 1. 语法与纯 Python 工具自检（不需要编译器）
 make check
 
-# 2. 指向已构建的 pyCircuit 编译器
+# 2. 跑 pytest（纯 Python 部分；pycc 依赖用例自动 skip）
+make venv-test       # 自动建 .venv、装 pytest 并跑；等价于 make test（系统需有 pytest）
+
+# 3. 指向已构建的 pyCircuit 编译器
 export PYC_COMPILER_ROOT=/path/to/pyCircuit
 
-# 3. 跑一颗 core 的生成/编译/对拍（Ibex-small 例）
+# 4. 跑一颗 core 的生成/编译/对拍（Ibex-small 例）
 make run PYC_IBEX_PROGRAM=rv32i_smoke
 
-# 4. 跑契约 verifier 的 pytest（需要 pycc）
+# 5. 跑契约 verifier 的 pytest（需要 pycc）
 make test-contract
 ```
 
 ## 环境要求
 
 - **Python ≥ 3.10**：`flows/tools/*` 使用 `zip(strict=True)`（Python 3.10 新增）。
-  本机默认 `python3` 若是 3.9，请用 `PY=python3.12 make check/test`，或 `make venv-test`。
+  `Makefile` 会自动探测 `python3.12` → `python3.11` → `python3.10` → 默认 `python3`，
+  也可用 `PY=<path> make check/test` 覆盖；`make venv-test` 会用探测到的 Python
+  自动建 `.venv` 装 pytest，无需手动准备环境。
 - **pyCircuit 编译器**：运行/对拍时需要（见上文依赖）。
 
 ## 目录与入口

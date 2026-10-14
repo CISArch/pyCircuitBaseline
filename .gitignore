@@ -8,4 +8,5 @@ build/
 dist/
 .pycircuit_out/
 temp/
+.venv/
 *.egg-info/
