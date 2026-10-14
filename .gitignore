@@ -1,0 +1,11 @@
+__pycache__/
+*.py[codz]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+.pycircuit_out/
+temp/
+*.egg-info/

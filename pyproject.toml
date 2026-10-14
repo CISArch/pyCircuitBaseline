@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pycircuit-riscv-cpu-baseline"
+version = "0.1.0"
+description = "Standalone RISC-V CPU performance baseline library (Ibex-small / Ibex-maxperf / CV32E40P) extracted from pyCircuit riscv_cpu_demo_impl."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "See upstream pyCircuit LICENSE" }
+# The pyCircuit Python package (`pycircuit`) is an external runtime dependency,
+# provided by a built pyCircuit compiler checkout (see README / flows/scripts/lib.sh).
+dependencies = []
+
+[tool.setuptools]
+# Map the `baselines` import name onto `designs/baselines/`, so
+#   import baselines  /  from baselines.ibex_small import build
+# work after `pip install .` without exposing the `designs` directory name.
+package-dir = { "baselines" = "designs/baselines" }
+
+[tool.setuptools.packages.find]
+where = ["designs"]
+namespaces = false
+include = ["baselines", "baselines.*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
