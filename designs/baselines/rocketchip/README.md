@@ -1,9 +1,24 @@
-# soc_vn — single-cycle RV64IMA+Zicsr core
+# rocketchip — single-cycle RV64IMA+Zicsr core (soc_vn)
 
 Single-cycle von Neumann RV64IMA+Zicsr core written in pyCircuit. Program and
 data live in one flat address space backed by two byte_mem instances (imem
 32 KiB at 0x80000000, dmem 32 KiB + stack window at 0x80008000); the CPU issues
 fetch/load/store requests every cycle instead of reading a combinational ROM.
+
+## Provenance
+
+Rewritten from the standalone `pycircuit-rocketchip` repository (hand-written
+pyCircuit RocketChip work):
+
+| item | commit |
+|---|---|
+| implementation finalized | `9252d09` — `rocket/soc_vn: zicsr + machine trap; riscv-tests compliance 85/86` |
+| tree snapshot imported into this repo | `e1ef1d5` (`workload/`, `tests/`; `soc_vn.py` taken from `e1ef1d5^`) |
+| this repo import commit | `41b2d47` |
+
+The core implementation lives in this repo at `designs/rocket/`; this
+directory (`designs/baselines/rocketchip/`) holds the tb, programs, tools
+and docs deliverables.
 
 ## Contents
 

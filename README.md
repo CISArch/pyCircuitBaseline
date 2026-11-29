@@ -11,7 +11,7 @@ pyCircuit **测试基线库**——基于 pyCircuit DSL 的 RISC-V CPU 核基线
 | ibex_small | 2-stage / RV32IMC\_Zicsr | lowRISC Ibex small 配置的 pyCircuit 实现 |
 | ibex_maxperf | 3-stage + WB / RV32IMC\_Zicsr | Ibex maxperf 配置 |
 | cv32e40p | 4-stage + OBI / RV32IMC\_Zicsr | OpenHW CV32E40P 配置 |
-| soc_vn | 单周期 / RV64IMA+Zicsr | von Neumann 真内存核；riscv-tests 合规 85 PASS / 1 skip |
+| rocketchip | 单周期 / RV64IMA+Zicsr | von Neumann 真内存核；riscv-tests 合规 85 PASS / 1 skip |
 
 每个 core 目录（`designs/baselines/<core>/`）包含：pyCircuit 设计（`build()`
 入口）、手写/官方参考、tb、programs 与该核的对拍/性能工具。
@@ -24,14 +24,14 @@ pyCircuitBaseline/
 │   ├── ibex_small/             # 2-stage RV32IMC_Zicsr
 │   ├── ibex_maxperf/           # 3-stage + WB RV32IMC_Zicsr
 │   ├── cv32e40p/               # 4-stage + OBI RV32IMC_Zicsr
-│   └── soc_vn/                 # 单周期 RV64IMA+Zicsr（riscv-tests 85/86）
+│   └── rocketchip/                 # 单周期 RV64IMA+Zicsr（riscv-tests 85/86）
 ├── flows/
 │   ├── scripts/run_*.sh        # 各 core 的生成/编译/对拍/性能入口
 │   └── tools/                  # verify_* 对拍器 + summarize_* 性能汇总器
 ├── tests/                       # pytest 测试（契约 verifier / 等价 / 性能矩阵）
 ├── docs/baselines/              # 入口、总览、core 报告、C-model 性能分析
 ├── compiler-deps/               # 对 pyCircuit 编译器的改动参考
-├── workload/                    # soc_vn 的 C++ driver 集合与镜像
+├── workload/                    # rocketchip 的 C++ driver 集合与镜像
 ├── tools/                       # 调度审计工具
 └── README.md / AGENTS.md / Makefile / pyproject.toml
 ```
@@ -72,7 +72,7 @@ make run PYC_IBEX_PROGRAM=rv32i_smoke
 make test-contract
 ```
 
-### soc_vn 专用入口
+### rocketchip 入口
 
 ```bash
 # 官方 riscv-tests 合规套件（rv64ui/rv64um/rv64ua，需 riscv-tests checkout 与交叉 gcc）
@@ -88,7 +88,7 @@ flows/scripts/run_soc_vn_dhrystone.sh
 - **Makefile**：`check` / `test` / `run` / `test-contract` 等入口。
 - **AGENTS.md**：库内开发规范（gate-first，语义改动落在 MLIR verifier/pass）。
 - **docs/baselines/**：`overview.md`、各 core 报告（`ibex-small.md`、
-  `ibex-maxperf.md`、`cv32e40p.md`、`soc_vn.md`）、`c-model-profile.md`。
+  `ibex-maxperf.md`、`cv32e40p.md`、`rocketchip.md`）、`c-model-profile.md`。
 
 ## License
 
