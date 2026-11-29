@@ -12,5 +12,5 @@ trace、日志和二进制始终位于 `.pycircuit_out/`，可删除并重建。
 | [cv32e40p.md](cv32e40p.md) | CV32E40P 合同、四模型结果与复现 |
 | [c-model-profile.md](c-model-profile.md) | 原生寄存器堆、三颗 core 的性能归因与优化方向 |
 
-设计源码和就地运行入口在 `designs/baselines/<core>/`；按版本、代码位置和命令
-检索时，可从 [`suqi_docs/report/CPU_baseline复现.md`](../../suqi_docs/report/CPU_baseline复现.md) 开始。
+设计源码和就地运行入口在 `designs/baselines/<core>/`；soc_vn 的
+合规/基准复现入口见 `flows/scripts/run_soc_vn_*.sh`。
