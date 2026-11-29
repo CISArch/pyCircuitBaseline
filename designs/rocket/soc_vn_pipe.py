@@ -14,6 +14,11 @@ Hazards:
   - AMO keeps the baseline two-pass micro-op: the first pass holds the
     instruction in S2 for the drain pass, so amo_pend toggling and the
     write-port drain match the single-cycle core (two cycles, no bubble).
+  - dmem read timing: loads present the read address from S2 and take the
+    data from a registered read output one cycle later (sync-read memory
+    semantics); each load stalls one cycle (pc and S2 payload hold, the
+    S1 redirect is suppressed) and writes back on the second pass. AMO
+    keeps the async read data path, so the two-pass micro-op is unchanged.
 Unsupported (by construction, same limits as the drivers): mid-run imem
 rewrite while an instruction is in flight would commit the stale s2_insn.
 """
@@ -55,6 +60,8 @@ def soc_vn_pipe(m: Circuit, clk, rst, dbg_mode, dbg_ld_valid, dbg_ld_addr, dbg_l
     s2_v1 = m.out("s2_v1", clk=clk, rst=rst, width=64, init=u(64, 0))
     s2_v2 = m.out("s2_v2", clk=clk, rst=rst, width=64, init=u(64, 0))
     s2_insn = m.out("s2_insn", clk=clk, rst=rst, width=32, init=u(32, 0))
+    ld_data_r = m.out("ld_data", clk=clk, rst=rst, width=64, init=u(64, 0))
+    ld_pend = m.out("ld_pend", clk=clk, rst=rst, width=1, init=u(1, 0))
 
     # ---- imem: byte_mem instance 1 (async fetch at pc) ----
     imem_wsel = dbg_ld_valid & (dbg_ld_addr[15:16] == ZERO)
@@ -134,6 +141,7 @@ def soc_vn_pipe(m: Circuit, clk, rst, dbg_mode, dbg_ld_valid, dbg_ld_addr, dbg_l
     s2_live = run & s2_valid
     is_st = is_store & s2_live
     amo_first = is_amo & s2_live & (amo_pend == ZERO)
+    ld_stall = s2_live & is_load & (ld_pend == ZERO)
 
     # ---- load/store addresses ----
     ld_addr = v1 + imm_i
@@ -207,8 +215,8 @@ def soc_vn_pipe(m: Circuit, clk, rst, dbg_mode, dbg_ld_valid, dbg_ld_addr, dbg_l
     is_trap = (is_ecall | is_ebreak) & s2_live
     trap_cause = u(64, 11) if is_ecall else u(64, 3)
 
-    # ---- loads ----
-    ld_val = dmem_rdata
+    # ---- loads (sync-read: data registered on the stall pass) ----
+    ld_val = ld_data_r
     ld_val = sext(ld_val[0:8], width=64) if (is_load & f3_0) else ld_val
     ld_val = sext(ld_val[0:16], width=64) if (is_load & f3_1) else ld_val
     ld_val = sext(ld_val[0:32], width=64) if (is_load & f3_2) else ld_val
@@ -324,7 +332,7 @@ def soc_vn_pipe(m: Circuit, clk, rst, dbg_mode, dbg_ld_valid, dbg_ld_addr, dbg_l
     wdata = amo_rd if amo_first else wdata
     wdata = csr_old if (is_csr_op & s2_live) else wdata
 
-    we = s2_live & (is_addi | is_addiw | is_add | is_op32 | is_lui | is_auipc | is_jal | is_jalr | is_load | amo_first | is_csr_op) & ONE
+    we = s2_live & (is_addi | is_addiw | is_add | is_op32 | is_lui | is_auipc | is_jal | is_jalr | is_load | amo_first | is_csr_op) & ~ld_stall
     for i in range(1, 32):
         hit = we & (rd == u(5, i))
         rf[i].set(wdata, when=hit)
@@ -362,13 +370,15 @@ def soc_vn_pipe(m: Circuit, clk, rst, dbg_mode, dbg_ld_valid, dbg_ld_addr, dbg_l
     s1_btk = s1_ltu if (is_branch_1 & (s1_f3 == u(3, 6))) else s1_btk
     s1_btk = ~s1_ltu if (is_branch_1 & (s1_f3 == u(3, 7))) else s1_btk
     s1_ctl = (is_branch_1 & s1_btk) | is_jal_1 | is_jalr_1
-    s1_redirect = run & (boot != u(4, 0)) & ~amo_first & s1_ctl
+    s1_redirect = run & (boot != u(4, 0)) & ~amo_first & ~ld_stall & s1_ctl
     s1_target = (pc + imm_b1[0:40]) if (is_branch_1 & s1_btk) else (pc + imm_j1[0:40])
     s1_target = (pc + imm_j1[0:40]) if is_jal_1 else s1_target
     s1_target = ((v1_fwd + imm_i1) & ~u(64, 1))[0:40] if is_jalr_1 else s1_target
 
     # ---- arch state updates (all side effects live in S2) ----
     boot.set(u(4, 1), when=run & (boot == u(4, 0)))
+    ld_data_r.set(dmem_rdata, when=ld_stall)
+    ld_pend.set((u(1, 1) if (ld_pend == ZERO) else u(1, 0)), when=is_load & s2_live)
     res.set((u(1, 1) if is_lr else u(1, 0)), when=(is_amo | is_st) & s2_live)
     amo_addr_r.set(st_waddr, when=amo_first)
     amo_data_r.set(amo_res, when=amo_first)
@@ -380,7 +390,7 @@ def soc_vn_pipe(m: Circuit, clk, rst, dbg_mode, dbg_ld_valid, dbg_ld_addr, dbg_l
     mstatus_r.set(csr_new, when=csr_write_en & hit_mstatus)
 
     # ---- S1 next pc: S2 trap redirect > S1 taken redirect > hold > +4 ----
-    hold = (run == ZERO) | amo_first
+    hold = (run == ZERO) | amo_first | ld_stall
     seq_pc = pc if hold else (pc + u(40, 4))
     pc_next = s1_target if s1_redirect else seq_pc
     pc_next = redirect_target if redirect else pc_next
@@ -388,9 +398,9 @@ def soc_vn_pipe(m: Circuit, clk, rst, dbg_mode, dbg_ld_valid, dbg_ld_addr, dbg_l
     pc.set(_pc_val if run else pc)
 
     # ---- S2 register load: inject only on valid, un-squashed slots ----
-    issue_en = run & (boot != u(4, 0)) & ~redirect & ~amo_first
+    issue_en = run & (boot != u(4, 0)) & ~redirect & ~amo_first & ~ld_stall
     s2_valid.set(ZERO)
-    s2_valid.set(ONE, when=issue_en | amo_first | (~run & s2_valid))
+    s2_valid.set(ONE, when=issue_en | amo_first | ld_stall | (~run & s2_valid))
     s2_pc.set(pc, when=issue_en)
     s2_v1.set(v1_fwd, when=issue_en)
     s2_v2.set(v2_fwd, when=issue_en)

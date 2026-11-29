@@ -105,6 +105,27 @@ C++ 30.7s (base) / 30.9s (v1) / 32.1s (v2) — the IPC optimization loses
 on the change-driven backend — while Verilator improves to 7.64s from
 v1's 9.92s.
 
+Round 3 (load-delay stall, sync-read dmem timing): loads take the data
+from a registered read output one cycle later; each load stalls exactly
+one cycle (pc/issue hold, S1 redirect and write-back suppressed on the
+first pass) and AMO keeps the async read path. State grows 48 -> 50
+regs (`ld_data`, `ld_pend`). riscv-tests 85/0/1 on both backends;
+Dhrystone GLOBALS PASS with bit-exact cycles 463,462 / 46,300,462 =
+base + 1 per executed load (~19.9% dynamic load share). Same-window
+medians:
+
+| workload | base cycles | pipe-v3 | base P/V | v3 P/V | C++ wall | VL wall |
+|---|---|---|---|---|---|---|
+| DHRY_RUNS=1000 | 386,391 | 463,462 | 0.237 | 0.277 | 0.35s | 0.10s |
+| DHRY_RUNS=100000 | 38,600,391 | 46,300,462 | 0.239 | 0.273 | 34.7s | 9.45s |
+
+The stall axis independently lifts P/V (+14.6% vs v2/base) and C++
+throughput reaches the four-point high (1.336M cyc/s, +6.4% vs base),
+but cycles +19.9% outweigh the sparsity gain: wall time worsens on both
+backends (C++ +8.1%, Verilator +23.7% vs v2). Sparsity yield: the
+squash axis trades ~2.1% P/V per +1% cycles, the stall axis ~0.72% —
+the chirality law holds at the wall level across both sparse axes.
+
 ## pycc `--flatten` mode comparison (DHRY_RUNS=100000)
 
 pycc dev@f84d0ee + PR #100; C++ via g++ -std=c++17 -O1 (same flow flags),
