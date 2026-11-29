@@ -3,7 +3,7 @@ requires = ["setuptools>=64", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pycircuit-riscv-cpu-baseline"
+name = "pyCircuitBaseline"
 version = "0.1.0"
 description = "Standalone RISC-V CPU performance baseline library (Ibex-small / Ibex-maxperf / CV32E40P) extracted from pyCircuit riscv_cpu_demo_impl."
 readme = "README.md"

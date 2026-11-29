@@ -1,4 +1,4 @@
-# AGENTS.md — pycircuit-riscv-cpu-baseline 开发规范
+# AGENTS.md — pyCircuitBaseline 开发规范
 
 本仓库是一个**独立的 CPU baseline 库**，从 pyCircuit 的 `riscv_cpu_demo_impl`
 分支分离而来。以下规范适用于在本仓库内做任何改动。

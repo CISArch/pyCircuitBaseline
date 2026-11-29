@@ -1,4 +1,4 @@
-# pycircuit-riscv-cpu-baseline
+# pyCircuitBaseline
 
 独立 CPU baseline 库 —— 从 pyCircuit 远端 `CISArch/pyCircuit` 的
 **`riscv_cpu_demo_impl`** 分支（tip `f7a1020`）分离出来。它把该分支上的三颗
@@ -19,7 +19,7 @@ RISC-V core 性能 baseline 设计、手写/官方参考、对拍与性能工具
 ## 库内容
 
 ```
-pycircuit-riscv-cpu-baseline/
+pyCircuitBaseline/
 ├── designs/baselines/           # CPU core 的 pyCircuit 设计 + 手写/官方参考 + tb + programs
 │   ├── ibex_small/             # 2-stage RV32IMC_Zicsr
 │   ├── ibex_maxperf/           # 3-stage + WB RV32IMC_Zicsr

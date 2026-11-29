@@ -1,4 +1,4 @@
-# pycircuit-riscv-cpu-baseline — 入口
+# pyCircuitBaseline — 入口
 #
 # 依赖：pyCircuit 编译器工具链（外部）。通过 PYC_COMPILER_ROOT / PYCC 指向。
 # 本库工具使用 zip(strict=True)，要求 Python >= 3.10。
