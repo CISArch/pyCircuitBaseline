@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pycircuit import Circuit, module, testbench, Tb
 
-from designs.baselines.soc_vn.soc_vn import soc_vn
+from designs.rocket.soc_vn import soc_vn
 
 
 @module

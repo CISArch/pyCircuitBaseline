@@ -1,0 +1,143 @@
+# HellaCacheArbiter -- pyCircuit port of rocket-chip v1.6 HellaCacheArbiter.scala
+# (instantiated at HellaCache.scala:277; port contract = docs/contracts/firrtl-ports/
+#  HellaCacheArbiter.ports.txt; port order/width/direction mechanical from it)
+#
+# Requestor indexing (dcachePorts fill order): requestor_0 = core.io.dmem
+# (RocketTile.scala:162), requestor_1 = ptw.io.mem (PTW.scala:618).
+#
+# Fixed priority, per HellaCacheArbiter.scala:
+#   io.requestor(0).req.ready := io.mem.req.ready                     # core always granted
+#   io.requestor(i).req.ready := req(i-1).ready && !req(i-1).valid    # ptw only when core idle
+#   s0 bits mux: connect_s0 for i=n-1 unconditional, then the when(req(0).valid) override
+#   -> requestor_0 (core) wins the s0 mux when its req.valid; requestor_1 (ptw) otherwise.
+# Tag routing: mem.req.bits.tag := Cat(req.bits.tag, requestor_id) truncated to 7 bits
+# (LSB carries the requestor id); resp routes on (resp.bits.tag >> 1) == i and the id bit
+# is shifted out of resp.bits.tag. s1/s2 routing follows the s1_id/s2_id regs.
+# s2_xcpt/s2_gpa/s2_gpa_is_pte/ordered/perf/s2_nack_cause_raw/s2_uncached/s2_paddr/
+# clock_enabled/replay_next are broadcast to both requestors; s2_nack is qualified
+# with s2_id (HellaCacheArbiter.scala resp loop).
+#
+# SCOPE-CUT: none (full arbiter semantics).
+from pycircuit import Circuit, module, u
+
+
+@module
+def hellacache(m: Circuit, io_requestor_0_req_valid, io_requestor_0_req_bits_addr, io_requestor_0_req_bits_tag, io_requestor_0_req_bits_cmd, io_requestor_0_req_bits_size, io_requestor_0_req_bits_signed, io_requestor_0_req_bits_dprv, io_requestor_0_req_bits_dv, io_requestor_0_req_bits_phys, io_requestor_0_req_bits_no_alloc, io_requestor_0_req_bits_no_xcpt, io_requestor_0_req_bits_data, io_requestor_0_req_bits_mask, io_requestor_0_s1_kill, io_requestor_0_s1_data_data, io_requestor_0_s1_data_mask, io_requestor_0_s2_kill, io_requestor_0_keep_clock_enabled, io_requestor_1_req_valid, io_requestor_1_req_bits_addr, io_requestor_1_req_bits_tag, io_requestor_1_req_bits_cmd, io_requestor_1_req_bits_size, io_requestor_1_req_bits_signed, io_requestor_1_req_bits_dprv, io_requestor_1_req_bits_dv, io_requestor_1_req_bits_phys, io_requestor_1_req_bits_no_alloc, io_requestor_1_req_bits_no_xcpt, io_requestor_1_req_bits_data, io_requestor_1_req_bits_mask, io_requestor_1_s1_kill, io_requestor_1_s1_data_data, io_requestor_1_s1_data_mask, io_requestor_1_s2_kill, io_requestor_1_keep_clock_enabled, io_mem_req_ready, io_mem_s2_nack, io_mem_s2_nack_cause_raw, io_mem_s2_uncached, io_mem_s2_paddr, io_mem_resp_valid, io_mem_resp_bits_addr, io_mem_resp_bits_tag, io_mem_resp_bits_cmd, io_mem_resp_bits_size, io_mem_resp_bits_signed, io_mem_resp_bits_dprv, io_mem_resp_bits_dv, io_mem_resp_bits_data, io_mem_resp_bits_mask, io_mem_resp_bits_replay, io_mem_resp_bits_has_data, io_mem_resp_bits_data_word_bypass, io_mem_resp_bits_data_raw, io_mem_resp_bits_store_data, io_mem_replay_next, io_mem_s2_xcpt_ma_ld, io_mem_s2_xcpt_ma_st, io_mem_s2_xcpt_pf_ld, io_mem_s2_xcpt_pf_st, io_mem_s2_xcpt_gf_ld, io_mem_s2_xcpt_gf_st, io_mem_s2_xcpt_ae_ld, io_mem_s2_xcpt_ae_st, io_mem_s2_gpa, io_mem_s2_gpa_is_pte, io_mem_ordered, io_mem_perf_acquire, io_mem_perf_release, io_mem_perf_grant, io_mem_perf_tlbMiss, io_mem_perf_blocked, io_mem_perf_canAcceptStoreThenLoad, io_mem_perf_canAcceptStoreThenRMW, io_mem_perf_canAcceptLoadThenLoad, io_mem_perf_storeBufferEmptyAfterLoad, io_mem_perf_storeBufferEmptyAfterStore, io_mem_clock_enabled, clk, rst) -> None:
+    # stage-owner regs (Chisel: s1_id = Reg(UInt()); s2_id = RegNext(s1_id))
+    s1_id = m.out('s1_id_reg', clk=clk, rst=rst, width=1, init=u(1, 0))
+    s2_id = m.out('s2_id_reg', clk=clk, rst=rst, width=1, init=u(1, 0))
+    core_s1 = s1_id.out() == u(1, 0)
+    core_s2_owner = s2_id.out()
+    core_s2 = core_s2_owner == u(1, 0)
+    # s1_id := id of the requestor granted this cycle (HellaCacheArbiter.scala connect_s0
+    # override order: ptw unconditional, core wins when req.valid)
+    s1_id.set(u(1, 0) if io_requestor_0_req_valid != u(1, 0) else u(1, 1))
+    # s2_id := RegNext(s1_id)
+    s2_id.set(s1_id.out())
+
+    m.output('io_requestor_0_req_ready', io_mem_req_ready)
+    m.output('io_requestor_0_s2_nack', (io_mem_s2_nack if core_s2_owner == u(1, 0) else u(1, 0)))
+    m.output('io_requestor_0_s2_nack_cause_raw', io_mem_s2_nack_cause_raw)
+    m.output('io_requestor_0_s2_uncached', io_mem_s2_uncached)
+    m.output('io_requestor_0_s2_paddr', io_mem_s2_paddr)
+    m.output('io_requestor_0_resp_valid', (io_mem_resp_valid & ((io_mem_resp_bits_tag & u(7, 1)) == u(1, 0))))
+    m.output('io_requestor_0_resp_bits_addr', io_mem_resp_bits_addr)
+    m.output('io_requestor_0_resp_bits_tag', (io_mem_resp_bits_tag >> u(7, 1)))
+    m.output('io_requestor_0_resp_bits_cmd', io_mem_resp_bits_cmd)
+    m.output('io_requestor_0_resp_bits_size', io_mem_resp_bits_size)
+    m.output('io_requestor_0_resp_bits_signed', io_mem_resp_bits_signed)
+    m.output('io_requestor_0_resp_bits_dprv', io_mem_resp_bits_dprv)
+    m.output('io_requestor_0_resp_bits_dv', io_mem_resp_bits_dv)
+    m.output('io_requestor_0_resp_bits_data', io_mem_resp_bits_data)
+    m.output('io_requestor_0_resp_bits_mask', io_mem_resp_bits_mask)
+    m.output('io_requestor_0_resp_bits_replay', io_mem_resp_bits_replay)
+    m.output('io_requestor_0_resp_bits_has_data', io_mem_resp_bits_has_data)
+    m.output('io_requestor_0_resp_bits_data_word_bypass', io_mem_resp_bits_data_word_bypass)
+    m.output('io_requestor_0_resp_bits_data_raw', io_mem_resp_bits_data_raw)
+    m.output('io_requestor_0_resp_bits_store_data', io_mem_resp_bits_store_data)
+    m.output('io_requestor_0_replay_next', io_mem_replay_next)
+    m.output('io_requestor_0_s2_xcpt_ma_ld', io_mem_s2_xcpt_ma_ld)
+    m.output('io_requestor_0_s2_xcpt_ma_st', io_mem_s2_xcpt_ma_st)
+    m.output('io_requestor_0_s2_xcpt_pf_ld', io_mem_s2_xcpt_pf_ld)
+    m.output('io_requestor_0_s2_xcpt_pf_st', io_mem_s2_xcpt_pf_st)
+    m.output('io_requestor_0_s2_xcpt_gf_ld', io_mem_s2_xcpt_gf_ld)
+    m.output('io_requestor_0_s2_xcpt_gf_st', io_mem_s2_xcpt_gf_st)
+    m.output('io_requestor_0_s2_xcpt_ae_ld', io_mem_s2_xcpt_ae_ld)
+    m.output('io_requestor_0_s2_xcpt_ae_st', io_mem_s2_xcpt_ae_st)
+    m.output('io_requestor_0_s2_gpa', io_mem_s2_gpa)
+    m.output('io_requestor_0_s2_gpa_is_pte', io_mem_s2_gpa_is_pte)
+    m.output('io_requestor_0_ordered', io_mem_ordered)
+    m.output('io_requestor_0_perf_acquire', io_mem_perf_acquire)
+    m.output('io_requestor_0_perf_release', io_mem_perf_release)
+    m.output('io_requestor_0_perf_grant', io_mem_perf_grant)
+    m.output('io_requestor_0_perf_tlbMiss', io_mem_perf_tlbMiss)
+    m.output('io_requestor_0_perf_blocked', io_mem_perf_blocked)
+    m.output('io_requestor_0_perf_canAcceptStoreThenLoad', io_mem_perf_canAcceptStoreThenLoad)
+    m.output('io_requestor_0_perf_canAcceptStoreThenRMW', io_mem_perf_canAcceptStoreThenRMW)
+    m.output('io_requestor_0_perf_canAcceptLoadThenLoad', io_mem_perf_canAcceptLoadThenLoad)
+    m.output('io_requestor_0_perf_storeBufferEmptyAfterLoad', io_mem_perf_storeBufferEmptyAfterLoad)
+    m.output('io_requestor_0_perf_storeBufferEmptyAfterStore', io_mem_perf_storeBufferEmptyAfterStore)
+    m.output('io_requestor_0_clock_enabled', io_mem_clock_enabled)
+    m.output('io_requestor_1_req_ready', (io_mem_req_ready & (io_requestor_0_req_valid == u(1, 0))))
+    m.output('io_requestor_1_s2_nack', (io_mem_s2_nack if core_s2_owner == u(1, 1) else u(1, 0)))
+    m.output('io_requestor_1_s2_nack_cause_raw', io_mem_s2_nack_cause_raw)
+    m.output('io_requestor_1_s2_uncached', io_mem_s2_uncached)
+    m.output('io_requestor_1_s2_paddr', io_mem_s2_paddr)
+    m.output('io_requestor_1_resp_valid', (io_mem_resp_valid & ((io_mem_resp_bits_tag & u(7, 1)) == u(1, 1))))
+    m.output('io_requestor_1_resp_bits_addr', io_mem_resp_bits_addr)
+    m.output('io_requestor_1_resp_bits_tag', (io_mem_resp_bits_tag >> u(7, 1)))
+    m.output('io_requestor_1_resp_bits_cmd', io_mem_resp_bits_cmd)
+    m.output('io_requestor_1_resp_bits_size', io_mem_resp_bits_size)
+    m.output('io_requestor_1_resp_bits_signed', io_mem_resp_bits_signed)
+    m.output('io_requestor_1_resp_bits_dprv', io_mem_resp_bits_dprv)
+    m.output('io_requestor_1_resp_bits_dv', io_mem_resp_bits_dv)
+    m.output('io_requestor_1_resp_bits_data', io_mem_resp_bits_data)
+    m.output('io_requestor_1_resp_bits_mask', io_mem_resp_bits_mask)
+    m.output('io_requestor_1_resp_bits_replay', io_mem_resp_bits_replay)
+    m.output('io_requestor_1_resp_bits_has_data', io_mem_resp_bits_has_data)
+    m.output('io_requestor_1_resp_bits_data_word_bypass', io_mem_resp_bits_data_word_bypass)
+    m.output('io_requestor_1_resp_bits_data_raw', io_mem_resp_bits_data_raw)
+    m.output('io_requestor_1_resp_bits_store_data', io_mem_resp_bits_store_data)
+    m.output('io_requestor_1_replay_next', io_mem_replay_next)
+    m.output('io_requestor_1_s2_xcpt_ma_ld', io_mem_s2_xcpt_ma_ld)
+    m.output('io_requestor_1_s2_xcpt_ma_st', io_mem_s2_xcpt_ma_st)
+    m.output('io_requestor_1_s2_xcpt_pf_ld', io_mem_s2_xcpt_pf_ld)
+    m.output('io_requestor_1_s2_xcpt_pf_st', io_mem_s2_xcpt_pf_st)
+    m.output('io_requestor_1_s2_xcpt_gf_ld', io_mem_s2_xcpt_gf_ld)
+    m.output('io_requestor_1_s2_xcpt_gf_st', io_mem_s2_xcpt_gf_st)
+    m.output('io_requestor_1_s2_xcpt_ae_ld', io_mem_s2_xcpt_ae_ld)
+    m.output('io_requestor_1_s2_xcpt_ae_st', io_mem_s2_xcpt_ae_st)
+    m.output('io_requestor_1_s2_gpa', io_mem_s2_gpa)
+    m.output('io_requestor_1_s2_gpa_is_pte', io_mem_s2_gpa_is_pte)
+    m.output('io_requestor_1_ordered', io_mem_ordered)
+    m.output('io_requestor_1_perf_acquire', io_mem_perf_acquire)
+    m.output('io_requestor_1_perf_release', io_mem_perf_release)
+    m.output('io_requestor_1_perf_grant', io_mem_perf_grant)
+    m.output('io_requestor_1_perf_tlbMiss', io_mem_perf_tlbMiss)
+    m.output('io_requestor_1_perf_blocked', io_mem_perf_blocked)
+    m.output('io_requestor_1_perf_canAcceptStoreThenLoad', io_mem_perf_canAcceptStoreThenLoad)
+    m.output('io_requestor_1_perf_canAcceptStoreThenRMW', io_mem_perf_canAcceptStoreThenRMW)
+    m.output('io_requestor_1_perf_canAcceptLoadThenLoad', io_mem_perf_canAcceptLoadThenLoad)
+    m.output('io_requestor_1_perf_storeBufferEmptyAfterLoad', io_mem_perf_storeBufferEmptyAfterLoad)
+    m.output('io_requestor_1_perf_storeBufferEmptyAfterStore', io_mem_perf_storeBufferEmptyAfterStore)
+    m.output('io_requestor_1_clock_enabled', io_mem_clock_enabled)
+    m.output('io_mem_req_valid', (io_requestor_0_req_valid | io_requestor_1_req_valid))
+    m.output('io_mem_req_bits_addr', (io_requestor_0_req_bits_addr if io_requestor_0_req_valid != u(1, 0) else io_requestor_1_req_bits_addr))
+    # mem.req.bits.tag := Cat(req.bits.tag, requestor_id) truncated to 7 bits (field width)
+    m.output('io_mem_req_bits_tag', ((io_requestor_0_req_bits_tag if io_requestor_0_req_valid != u(1, 0) else io_requestor_1_req_bits_tag) * u(7, 2)) | (u(1, 0) if io_requestor_0_req_valid != u(1, 0) else u(1, 1)))
+    m.output('io_mem_req_bits_cmd', (io_requestor_0_req_bits_cmd if io_requestor_0_req_valid != u(1, 0) else io_requestor_1_req_bits_cmd))
+    m.output('io_mem_req_bits_size', (io_requestor_0_req_bits_size if io_requestor_0_req_valid != u(1, 0) else io_requestor_1_req_bits_size))
+    m.output('io_mem_req_bits_signed', (io_requestor_0_req_bits_signed if io_requestor_0_req_valid != u(1, 0) else io_requestor_1_req_bits_signed))
+    m.output('io_mem_req_bits_dprv', (io_requestor_0_req_bits_dprv if io_requestor_0_req_valid != u(1, 0) else io_requestor_1_req_bits_dprv))
+    m.output('io_mem_req_bits_dv', (io_requestor_0_req_bits_dv if io_requestor_0_req_valid != u(1, 0) else io_requestor_1_req_bits_dv))
+    m.output('io_mem_req_bits_phys', (io_requestor_0_req_bits_phys if io_requestor_0_req_valid != u(1, 0) else io_requestor_1_req_bits_phys))
+    m.output('io_mem_req_bits_no_alloc', (io_requestor_0_req_bits_no_alloc if io_requestor_0_req_valid != u(1, 0) else io_requestor_1_req_bits_no_alloc))
+    m.output('io_mem_req_bits_no_xcpt', (io_requestor_0_req_bits_no_xcpt if io_requestor_0_req_valid != u(1, 0) else io_requestor_1_req_bits_no_xcpt))
+    m.output('io_mem_req_bits_data', (io_requestor_0_req_bits_data if io_requestor_0_req_valid != u(1, 0) else io_requestor_1_req_bits_data))
+    m.output('io_mem_req_bits_mask', (io_requestor_0_req_bits_mask if io_requestor_0_req_valid != u(1, 0) else io_requestor_1_req_bits_mask))
+    m.output('io_mem_s1_kill', (io_requestor_0_s1_kill if core_s1 else io_requestor_1_s1_kill))
+    m.output('io_mem_s1_data_data', (io_requestor_0_s1_data_data if core_s1 else io_requestor_1_s1_data_data))
+    m.output('io_mem_s1_data_mask', (io_requestor_0_s1_data_mask if core_s1 else io_requestor_1_s1_data_mask))
+    m.output('io_mem_s2_kill', (io_requestor_0_s2_kill if core_s2 else io_requestor_1_s2_kill))
+    m.output('io_mem_keep_clock_enabled', (io_requestor_0_keep_clock_enabled | io_requestor_1_keep_clock_enabled))
+

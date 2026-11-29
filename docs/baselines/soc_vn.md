@@ -2,7 +2,7 @@
 
 ## Summary
 
-Single-cycle RV64IMA+Zicsr core (von Neumann, flat program/data space) as a
+Single-cycle RV64IMA+Zicsr core (von Neumann, flat program/data space) at `designs/rocket/soc_vn.py`, as a
 pyCircuit design. Instruction fetch, loads and stores are live memory
 requests against two `byte_mem` instances; the debug port loads arbitrary
 flat images before release.

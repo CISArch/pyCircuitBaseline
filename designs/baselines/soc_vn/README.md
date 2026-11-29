@@ -7,7 +7,7 @@ fetch/load/store requests every cycle instead of reading a combinational ROM.
 
 ## Contents
 
-- `soc_vn.py` — the core (`soc_vn` module); `isa.py` — immediate encodings.
+- `designs/rocket/soc_vn.py` — the core (`soc_vn` module); `designs/rocket/isa.py` — immediate encodings.
 - `tb/test_soc_vn.py` — pyCircuit testbench wrapper (`build()` entry).
 - `programs/` — self-checking M/A smoke assembly, Dhrystone sources
   (standard sext-LUI semantics, stack via `la`), riscv-tests link script.
