@@ -167,7 +167,7 @@ CPU 运行证据位于 `.pycircuit_out/baselines/ibex-small/<run-id>`，仓库 g
 
 | 版本 | 项目代码 | 验证边界 |
 |---|---|---|
-| generated C++ / Verilog | `designs/baselines/ibex_small/ibex_small.py`、`tb/` | 同一 specialized dialect graph；七个 trace 在 cycle/full bundle 上精确一致。 |
+| generated C++ / Verilog | `designs/ibex_small/ibex_small.py`、`tb/` | 同一 specialized dialect graph；七个 trace 在 cycle/full bundle 上精确一致。 |
 | handwritten C++ | `handwritten/ibex_small_handwritten.hpp`、`handwritten/tb_handwritten.cpp` | 独立 flat、allocation-free state machine；与 generated trace 精确匹配。 |
 | official RTL / Verilator | `official/` wrapper/harness；lowRISC `7b5df75a041affe56e8c235260f98a09b3319008`，`small` | RVFI 比较归一化官方 `0x80` reset-vector offset；检查 instruction、PC、writeback、memory 和 EBREAK，不比较 cycle。 |
 

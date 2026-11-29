@@ -33,5 +33,5 @@ flat images before release.
   submodule; `RISCV_GCC` for the cross toolchain).
 - `flows/scripts/run_soc_vn_dhrystone.sh` — build the Dhrystone image from
   `programs/dhrystone/` and run the benchmark.
-- `designs/baselines/soc_vn/tools/` — C++ drivers (compiled against the
+- `designs/soc_vn/tools/` — C++ drivers (compiled against the
   generated model).

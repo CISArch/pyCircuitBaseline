@@ -85,7 +85,7 @@ run_in_image() {
 small_handwritten="${out_dir}/ibex_small_handwritten"
 maxperf_handwritten="${out_dir}/ibex_maxperf_handwritten"
 cv32_handwritten="${out_dir}/cv32e40p_handwritten"
-shared_dir="${PYC_ROOT_DIR}/designs/baselines/ibex_small"
+shared_dir="${PYC_ROOT_DIR}/designs/ibex_small"
 
 pyc_log "building current handwritten controls"
 run_in_image clang++ -std=c++17 -O2 -DNDEBUG -Wall -Wextra -Werror \
@@ -93,13 +93,13 @@ run_in_image clang++ -std=c++17 -O2 -DNDEBUG -Wall -Wextra -Werror \
   "${shared_dir}/handwritten/tb_handwritten.cpp" -o "${small_handwritten}"
 run_in_image clang++ -std=c++17 -O2 -DNDEBUG -Wall -Wextra -Werror \
   -I"${shared_dir}/tb" -I"${shared_dir}/handwritten" \
-  -I"${PYC_ROOT_DIR}/designs/baselines/ibex_maxperf/handwritten" \
-  "${PYC_ROOT_DIR}/designs/baselines/ibex_maxperf/handwritten/tb_handwritten.cpp" \
+  -I"${PYC_ROOT_DIR}/designs/ibex_maxperf/handwritten" \
+  "${PYC_ROOT_DIR}/designs/ibex_maxperf/handwritten/tb_handwritten.cpp" \
   -o "${maxperf_handwritten}"
 run_in_image clang++ -std=c++17 -O2 -DNDEBUG -Wall -Wextra -Werror \
   -I"${shared_dir}/tb" -I"${shared_dir}/handwritten" \
-  -I"${PYC_ROOT_DIR}/designs/baselines/cv32e40p/handwritten" \
-  "${PYC_ROOT_DIR}/designs/baselines/cv32e40p/handwritten/tb_handwritten.cpp" \
+  -I"${PYC_ROOT_DIR}/designs/cv32e40p/handwritten" \
+  "${PYC_ROOT_DIR}/designs/cv32e40p/handwritten/tb_handwritten.cpp" \
   -o "${cv32_handwritten}"
 
 pyc_log "checking behavior before profiling"

@@ -21,8 +21,8 @@ if [[ "${PYC_CPU_BASELINE_IN_CONTAINER:-0}" != "1" ]]; then
 fi
 
 pyc_find_pycc
-baseline_dir="${PYC_ROOT_DIR}/designs/baselines/ibex_maxperf"
-shared_dir="${PYC_ROOT_DIR}/designs/baselines/ibex_small"
+baseline_dir="${PYC_ROOT_DIR}/designs/ibex_maxperf"
+shared_dir="${PYC_ROOT_DIR}/designs/ibex_small"
 upstream_dir="${PYC_IBEX_OFFICIAL_DIR:-${PYC_ROOT_DIR}/temp/ibex-official}"
 upstream_commit="7b5df75a041affe56e8c235260f98a09b3319008"
 run_id="${PYC_GATE_RUN_ID:-$(date +%Y%m%d-%H%M%S)-ibex-maxperf-comparison}"

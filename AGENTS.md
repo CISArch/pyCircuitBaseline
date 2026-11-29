@@ -13,8 +13,8 @@
 
 ## 目录职责
 
-- `designs/baselines/` — CPU core 的 pyCircuit 设计（`build()` 入口）+ 手写/官方
-  参考 + tb + programs。**核心交付物**，改动需保留 `build()` 公共 API。
+- `designs/` — CPU core 的 pyCircuit 设计（`build()` 入口）+ tb + programs +
+  tools。**核心交付物**，改动需保留 `build()` 公共 API。
   含四颗 core：ibex_small / ibex_maxperf / cv32e40p / rocketchip（单周期 RV64IMA+Zicsr，源自 pyCircuit-rocketchip 9252d09）。
 - `flows/scripts/run_*.sh` — 生成/编译/对拍/性能入口；统一 `source lib.sh`，用
   `pyc_find_pycc` 与 `pyc_pythonpath` 定位工具链。

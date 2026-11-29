@@ -13,22 +13,22 @@ pyCircuit **测试基线库**——基于 pyCircuit DSL 的 RISC-V CPU 核基线
 | cv32e40p | 4-stage + OBI / RV32IMC\_Zicsr | OpenHW CV32E40P 配置 |
 | rocketchip | 单周期 / RV64IMA+Zicsr | von Neumann 真内存核；riscv-tests 合规 85 PASS / 1 skip |
 
-每个 core 目录（`designs/baselines/<core>/`）包含：pyCircuit 设计（`build()`
+每个 core 目录（`designs/<core>/`）包含：pyCircuit 设计（`build()`
 入口）、手写/官方参考、tb、programs 与该核的对拍/性能工具。
 
 ## 目录结构
 
 ```
 pyCircuitBaseline/
-├── designs/baselines/           # 各 core 的 pyCircuit 设计 + 参考 + tb + programs
+├── designs/                     # 各 core 的 pyCircuit 设计 + tb + programs + tools
 │   ├── ibex_small/             # 2-stage RV32IMC_Zicsr
 │   ├── ibex_maxperf/           # 3-stage + WB RV32IMC_Zicsr
 │   ├── cv32e40p/               # 4-stage + OBI RV32IMC_Zicsr
-│   └── rocketchip/                 # 单周期 RV64IMA+Zicsr（riscv-tests 85/86）
+│   └── rocket/                 # rocketchip：单周期 RV64IMA+Zicsr（riscv-tests 85/86）
 ├── flows/
 │   ├── scripts/run_*.sh        # 各 core 的生成/编译/对拍/性能入口
 │   └── tools/                  # verify_* 对拍器 + summarize_* 性能汇总器
-├── tests/                       # pytest 测试（契约 verifier / 等价 / 性能矩阵）
+├── tests/                       # pytest 测试（core 模块 / 契约 verifier / 等价）
 ├── docs/baselines/              # 入口、总览、core 报告、C-model 性能分析
 ├── compiler-deps/               # 对 pyCircuit 编译器的改动参考
 ├── workload/                    # rocketchip 的 C++ driver 集合与镜像

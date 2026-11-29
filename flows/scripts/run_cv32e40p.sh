@@ -4,8 +4,8 @@ set -euo pipefail
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 pyc_find_pycc
 
-baseline_dir="${PYC_ROOT_DIR}/designs/baselines/cv32e40p"
-shared_dir="${PYC_ROOT_DIR}/designs/baselines/ibex_small"
+baseline_dir="${PYC_ROOT_DIR}/designs/cv32e40p"
+shared_dir="${PYC_ROOT_DIR}/designs/ibex_small"
 run_id="${PYC_GATE_RUN_ID:-$(date +%Y%m%d-%H%M%S)-cv32e40p}"
 program="${PYC_CV32E40P_PROGRAM:-perf_mix}"
 iterations="${PYC_CV32E40P_ITERATIONS:-0}"

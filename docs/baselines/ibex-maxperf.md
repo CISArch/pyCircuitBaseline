@@ -80,7 +80,7 @@ PYC_IBEX_BENCH_CPU=0 \
 
 ## 合同与代码位置
 
-核心入口是 `designs/baselines/ibex_maxperf/ibex_maxperf.py`；它特化共享
+核心入口是 `designs/ibex_maxperf/ibex_maxperf.py`；它特化共享
 `ibex_small.py` 的 ISA 语义，而不是复制一份 decoder。generated C++/Verilog 的
 harness 在 `tb/`，独立控制组在 `handwritten/`，官方 wrapper/RVFI harness 在
 `official/`。上游固定为 lowRISC Ibex

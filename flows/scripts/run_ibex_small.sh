@@ -4,7 +4,7 @@ set -euo pipefail
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 pyc_find_pycc
 
-baseline_dir="${PYC_ROOT_DIR}/designs/baselines/ibex_small"
+baseline_dir="${PYC_ROOT_DIR}/designs/ibex_small"
 run_id="${PYC_GATE_RUN_ID:-$(date +%Y%m%d-%H%M%S)}"
 program="${PYC_IBEX_PROGRAM:-rv32i_smoke}"
 out_dir="$(pyc_out_root)/baselines/ibex-small/${run_id}"

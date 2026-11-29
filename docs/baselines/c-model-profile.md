@@ -31,7 +31,7 @@ speedup
 
 ## 先明确“手写模型”的可信边界
 
-`designs/baselines` 下的三份手写 C++ 是可信的**冻结 workload 控制组**，但不应
+`designs` 下的三份手写 C++ 是可信的**冻结 workload 控制组**，但不应
 称为完整官方 core 的“完美 C model”：
 
 - 它们是 allocation-free、flat state、cycle-accurate 的独立实现，不链接
