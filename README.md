@@ -20,10 +20,12 @@ RISC-V core 性能 baseline 设计、手写/官方参考、对拍与性能工具
 
 ```
 pycircuit-riscv-cpu-baseline/
-├── designs/baselines/           # 三颗 core 的 pyCircuit 设计 + 手写/官方参考 + tb + programs
+├── designs/baselines/           # CPU core 的 pyCircuit 设计 + 手写/官方参考 + tb + programs
 │   ├── ibex_small/             # 2-stage RV32IMC_Zicsr
 │   ├── ibex_maxperf/           # 3-stage + WB RV32IMC_Zicsr
-│   └── cv32e40p/               # 4-stage + OBI RV32IMC_Zicsr
+│   ├── cv32e40p/               # 4-stage + OBI RV32IMC_Zicsr
+│   └── soc_vn/                 # 单周期 RV64IMA+Zicsr（riscv-tests 85/86）
+│   └── soc_vn/                 # 单周期 RV64IMA+Zicsr（riscv-tests 85/86）
 ├── flows/
 │   ├── scripts/run_*.sh        # 各 core 的生成/编译/对拍/性能入口
 │   └── tools/                  # verify_* 对拍器 + summarize_* 性能汇总器
