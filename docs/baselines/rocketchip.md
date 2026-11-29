@@ -70,6 +70,41 @@ was verified with cannot resolve the private callee from the wrapper
 module alone, so the scripts emit the inner module .pyc for C++ and the
 flattened design.pyc for Verilog (`cli build` frontend artifacts only).
 
+### Zero-bubble branch variant (`soc_vn_pipe` round 2)
+
+Branch resolution moves from S2 to S1: the S1 stage already reads the RF
+through the EX->IF forward path, so `soc_vn_pipe.py` adds the b_taken
+comparators (eq/ne/slt/sltu on forwarded operands), the B/J/I immediate
+decoders, and a combinational redirect of `pc` in the same fetch cycle.
+The branch instruction itself flows into S2 as a no-op (the jal/jalr
+link write-back stays in S2); S2 redirect remains only for traps/mret
+(one squashed slot); the S1 redirect is suppressed on the AMO first
+pass so the held successor refetches on the drain pass. State stays at
+48 regs (all added logic is combinational). Operands of an S1 branch are
+either retired (RF) or the current S2 write-back (the forward covers
+load-use and jalr links as well), so no stalls exist by construction.
+
+Verification: riscv-tests 85 PASS / 0 FAIL / 1 skip on both backends;
+Dhrystone GLOBALS PASS on both; cycles are bit-exact across backends at
+both scales and equal base+1 (386,392 / 38,600,392) — the single +1 is
+the trap/mret squash slot, every taken branch/jal/jalr recovered.
+
+| workload | base cycles | pipe-v1 | pipe-v2 | base P/V | v1 P/V | v2 P/V |
+|---|---|---|---|---|---|---|
+| DHRY_RUNS=1000 | 386,391 | 451,459 | 386,392 | 0.237 | 0.327 | 0.243 |
+| DHRY_RUNS=100000 | 38,600,391 | 45,100,459 | 38,600,392 | 0.239 | 0.321 | 0.238 |
+
+(same-window medians of 3 runs, run-loop timing.) Cycles drop -14.4%
+vs round 1, back to base+1, but P/V gives back ~26% of the round-1
+ratio and lands at base level: the round-1 P/V gain came exactly from
+the taken-control squash-slot sparsity, and recovering the bubbles
+removes that sparsity by the same action. The deeper S1 cone (compare +
+immediate decode feeding the redirect->pc mux) is mild: +4.1% C++ /
+-4.0% Verilator per-cycle cost vs base. Net wall time at 100k runs:
+C++ 30.7s (base) / 30.9s (v1) / 32.1s (v2) — the IPC optimization loses
+on the change-driven backend — while Verilator improves to 7.64s from
+v1's 9.92s.
+
 ## pycc `--flatten` mode comparison (DHRY_RUNS=100000)
 
 pycc dev@f84d0ee + PR #100; C++ via g++ -std=c++17 -O1 (same flow flags),

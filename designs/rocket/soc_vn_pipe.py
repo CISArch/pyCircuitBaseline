@@ -1,12 +1,16 @@
 """Two-stage pipelined variant of soc_vn (RV64IMA+Zicsr, von Neumann).
 
-Stage split: S1 = IF + RF read (+ EX->IF forwarding), S2 = EX + MEM + WB.
+Stage split: S1 = IF + RF read + branch resolve (+ EX->IF forwarding),
+S2 = EX + MEM + WB.
 Pipeline registers (s2_*) load only when issue_en holds, so bubble/stall
 cycles leave the S2 cone unchanged (change-driven scheduling sparsity).
 Hazards:
   - RAW/WAW: full forwarding of S2 write-back into S1 RF read (no stall);
     WAW of rd=x0 needs no forwarding (write port skips x0).
-  - Control: branches/jumps/traps resolve in S2, one squashed fetch slot.
+  - Control: branches/jals/jalrs resolve in S1 on RF/forwarded operands
+    and redirect pc combinationally (zero bubble); traps/mret resolve in
+    S2 and squash one fetch slot; the S1 redirect is suppressed on the
+    AMO first pass so the held successor refetches on the drain pass.
   - AMO keeps the baseline two-pass micro-op: the first pass holds the
     instruction in S2 for the drain pass, so amo_pend toggling and the
     write-port drain match the single-cycle core (two cycles, no bubble).
@@ -90,8 +94,6 @@ def soc_vn_pipe(m: Circuit, clk, rst, dbg_mode, dbg_ld_valid, dbg_ld_addr, dbg_l
     imm_i = sext(insn[20:32], width=64)
     imm_u_v = imm_u(m, insn)
     imm_s_v = imm_s(m, insn)
-    imm_b_v = imm_b(m, insn)
-    imm_j_v = imm_j(m, insn)
     is_load = opc == u(7, 0x03)
     is_store = opc == u(7, 0x23)
     is_branch = opc == u(7, 0x63)
@@ -327,30 +329,43 @@ def soc_vn_pipe(m: Circuit, clk, rst, dbg_mode, dbg_ld_valid, dbg_ld_addr, dbg_l
         hit = we & (rd == u(5, i))
         rf[i].set(wdata, when=hit)
 
-    # ---- branches ----
-    eq = v1 == v2
-    ne = ~eq & ONE
-    b_taken = eq if f3_0 else (ne if f3_1 else ZERO)
-    b_taken = slt_s if (is_branch & (f3_4 == ONE)) else b_taken
-    b_taken = ~slt_s if (is_branch & (f3_5 == ONE)) else b_taken
-    b_taken = sltu_s if (is_branch & (f3_6 == ONE)) else b_taken
-    b_taken = ~sltu_s if (is_branch & (f3_7 == ONE)) else b_taken
-    do_branch = is_branch & b_taken
-    br_target = s2_pc + imm_b_v[0:40]
-    jal_target = s2_pc + imm_j_v[0:40]
-    jalr_target = ((v1 + imm_i) & ~u(64, 1))[0:40]
-    redirect = s2_live & (do_branch | is_jal | is_jalr | is_trap | is_mret)
-    redirect_target = br_target if do_branch else jal_target
-    redirect_target = jal_target if is_jal else redirect_target
-    redirect_target = jalr_target if is_jalr else redirect_target
-    redirect_target = (mtvec_r & ~u(64, 3))[0:40] if is_trap else redirect_target
-    redirect_target = mepc_r[0:40] if is_mret else redirect_target
+    # ---- S2 redirect: traps/mret only (taken control resolves in S1) ----
+    redirect = s2_live & (is_trap | is_mret)
+    redirect_target = (mtvec_r & ~u(64, 3))[0:40] if is_trap else mepc_r[0:40]
 
     # ---- S1 forward: EX write-back feeds this cycle's RF read ----
     fwd1 = we & (rs1_1 != u(5, 0)) & (rd == rs1_1)
     fwd2 = we & (rs2_1 != u(5, 0)) & (rd == rs2_1)
     v1_fwd = wdata if fwd1 else v1_raw
     v2_fwd = wdata if fwd2 else v2_raw
+
+    # ---- S1 branch resolve: forwarded operands redirect pc same cycle ----
+    s1_opc = insn1[0:7]
+    s1_f3 = insn1[12:15]
+    imm_i1 = sext(insn1[20:32], width=64)
+    imm_b1 = imm_b(m, insn1)
+    imm_j1 = imm_j(m, insn1)
+    is_branch_1 = s1_opc == u(7, 0x63)
+    is_jal_1 = s1_opc == u(7, 0x6F)
+    is_jalr_1 = (s1_opc == u(7, 0x67)) & (insn1[14:15] == ZERO)
+    s1_eq = v1_fwd == v2_fwd
+    s1_btk = s1_eq if (s1_f3 == u(3, 0)) else (~s1_eq & ONE if (s1_f3 == u(3, 1)) else ZERO)
+    s1_sub = v1_fwd - v2_fwd
+    s1_am = v1_fwd[63:64]
+    s1_bm = v2_fwd[63:64]
+    s1_lt = s1_sub[63:64] if (s1_am == s1_bm) else s1_am
+    s1_ua = v1_fwd ^ x63
+    s1_ub = v2_fwd ^ x63
+    s1_ltu = (s1_ua - s1_ub)[63:64] if (s1_ua[63:64] == s1_ub[63:64]) else s1_ua[63:64]
+    s1_btk = s1_lt if (is_branch_1 & (s1_f3 == u(3, 4))) else s1_btk
+    s1_btk = ~s1_lt if (is_branch_1 & (s1_f3 == u(3, 5))) else s1_btk
+    s1_btk = s1_ltu if (is_branch_1 & (s1_f3 == u(3, 6))) else s1_btk
+    s1_btk = ~s1_ltu if (is_branch_1 & (s1_f3 == u(3, 7))) else s1_btk
+    s1_ctl = (is_branch_1 & s1_btk) | is_jal_1 | is_jalr_1
+    s1_redirect = run & (boot != u(4, 0)) & ~amo_first & s1_ctl
+    s1_target = (pc + imm_b1[0:40]) if (is_branch_1 & s1_btk) else (pc + imm_j1[0:40])
+    s1_target = (pc + imm_j1[0:40]) if is_jal_1 else s1_target
+    s1_target = ((v1_fwd + imm_i1) & ~u(64, 1))[0:40] if is_jalr_1 else s1_target
 
     # ---- arch state updates (all side effects live in S2) ----
     boot.set(u(4, 1), when=run & (boot == u(4, 0)))
@@ -364,10 +379,11 @@ def soc_vn_pipe(m: Circuit, clk, rst, dbg_mode, dbg_ld_valid, dbg_ld_addr, dbg_l
     mcause_r.set((trap_cause if is_trap else csr_new), when=is_trap | (csr_write_en & hit_mcause))
     mstatus_r.set(csr_new, when=csr_write_en & hit_mstatus)
 
-    # ---- S1 next pc: redirect > AMO first-pass hold > +4; boot loads base ----
+    # ---- S1 next pc: S2 trap redirect > S1 taken redirect > hold > +4 ----
     hold = (run == ZERO) | amo_first
     seq_pc = pc if hold else (pc + u(40, 4))
-    pc_next = redirect_target if redirect else seq_pc
+    pc_next = s1_target if s1_redirect else seq_pc
+    pc_next = redirect_target if redirect else pc_next
     _pc_val = u(40, 0x80000000) if (boot == u(4, 0)) else pc_next
     pc.set(_pc_val if run else pc)
 
