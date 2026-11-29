@@ -19,6 +19,17 @@ flat images before release.
 Cycle-exact MATCH between the two backends. The generated C++ model runs
 at ~0.255x of the Verilator model on this workload (Verilator ~3.9x faster).
 
+Large load (DHRY_RUNS=100000, 38.6M cycles, ~100x the default image):
+
+| backend | cycles | verdict | wall | cycles/s |
+|---|---|---|---|---|
+| generated C++ model | 38,600,391 | GLOBALS PASS | 30.7 s | ~1,259,400 |
+| Verilator (VerilogEmitter) | 38,600,391 | GLOBALS PASS | 7.3 s | ~5,261,500 |
+
+Still cycle-exact MATCH; P/V ~0.24 (Verilator ~4.2x faster). Build with
+`-DDHRY_RUNS=100000`; the C++ driver's cycle cap must be raised for long
+runs (driver_vn_dhry caps at 3M by default).
+
 Verilator build entry: `designs/rocket/tools/tb_verilator_vn.cpp`
 (top-module TestSocVn; same dbg load/run/probe protocol as driver_vn_dhry).
 Requires a pycc whose verilog emit works: upstream pycc aborted in
