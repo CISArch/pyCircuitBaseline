@@ -9,6 +9,23 @@ flat images before release.
 
 ## Verification
 
+## C++ model vs Verilator (Dhrystone, RV64 standard-semantics image)
+
+| backend | cycles | verdict | wall | cycles/s |
+|---|---|---|---|---|
+| generated C++ model | 386,391 | GLOBALS PASS | 0.409 s | ~944,700 |
+| Verilator (VerilogEmitter) | 386,391 | GLOBALS PASS | 0.104 s | ~3,699,000 |
+
+Cycle-exact MATCH between the two backends. The generated C++ model runs
+at ~0.255x of the Verilator model on this workload (Verilator ~3.9x faster).
+
+Verilator build entry: `designs/rocket/tools/tb_verilator_vn.cpp`
+(top-module TestSocVn; same dbg load/run/probe protocol as driver_vn_dhry).
+Requires a pycc whose verilog emit works: upstream pycc aborted in
+`findPrimitivesDir` (self-referencing path assign, CISArch/pyCircuit #99);
+fixed by CISArch/pyCircuit PR #100.
+
+
 | Suite | Result |
 |---|---|
 | riscv-tests rv64ui/rv64um/rv64ua p-series | 85 PASS, 1 skip (fence_i) |
