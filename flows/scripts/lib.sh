@@ -36,16 +36,16 @@ pyc_toolchain_root() {
   fi
 
   if compiler_root="$(pyc_compiler_root 2>/dev/null)"; then
+    if [[ -d "${compiler_root}/.pycircuit_out/toolchain/install/include/cpp" ]]; then
+      echo "${compiler_root}/.pycircuit_out/toolchain/install"
+      return 0
+    fi
     if [[ -x "${compiler_root}/build/bin/pycc" || -x "${compiler_root}/build/bin/pycc.exe" ]]; then
       echo "${compiler_root}/build"
       return 0
     fi
     if [[ -x "${compiler_root}/.pycircuit_out/toolchain/build/bin/pycc" ]]; then
       echo "${compiler_root}/.pycircuit_out/toolchain/build"
-      return 0
-    fi
-    if [[ -d "${compiler_root}/.pycircuit_out/toolchain/install/include/cpp" ]]; then
-      echo "${compiler_root}/.pycircuit_out/toolchain/install"
       return 0
     fi
     if [[ -x "${compiler_root}/bin/pycc" || -x "${compiler_root}/bin/pycc.exe" ]]; then
