@@ -12,7 +12,7 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 pyc_find_pycc
 repo_root="${PYC_ROOT_DIR}"
-baseline_dir="${repo_root}/designs/baselines/soc_vn"
+baseline_dir="${repo_root}/designs/baselines/rocketchip"
 rvt_dir="${baseline_dir}/programs/rvt"
 tests_dir="${RISCV_TESTS_DIR:-/tmp/riscv-tests}"
 gcc="${RISCV_GCC:-riscv64-unknown-elf-gcc}"
