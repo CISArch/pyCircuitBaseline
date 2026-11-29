@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from types import FunctionType
 
-from designs.baselines.ibex_small.ibex_small import build as _shared_build
+from designs.ibex_small.ibex_small import build as _shared_build
 
 
 build = FunctionType(

@@ -28,13 +28,13 @@ public:
     dut.rst = Wire<1>(in.rst);
   }
 
-  void settle() { dut.comb(); }
+  void settle() { dut.eval(); }
 
   void posedge() {
     dut.clk = Wire<1>(1);
     dut.tick();
     dut.transfer();
-    dut.comb();
+    dut.eval();
   }
 
   void negedge() {
