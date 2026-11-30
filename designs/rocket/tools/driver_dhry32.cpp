@@ -14,14 +14,12 @@ using pyc::cpp::Wire;
 
 #include "ibex_harness.hpp"
 
-#include MODEL_HPP_DEF
-
-#ifndef MODEL_HPP_DEF
-#error "define MODEL_HPP_DEF (quoted model header)"
-#endif
 #ifndef MODEL_CLASS
 #error "define MODEL_CLASS"
 #endif
+#define STR_INNER(x) #x
+#define STR(x) STR_INNER(x)
+#define MODEL_NAME STR(MODEL_CLASS)
 
 namespace {
 
