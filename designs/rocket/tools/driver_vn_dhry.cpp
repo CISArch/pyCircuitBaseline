@@ -19,12 +19,12 @@ int main(int argc, char** argv) {
     auto cycle = [&]() {
         dut.eval();
         dut.clk = pyc::cpp::Wire<1>(1);
-        dut.tick();
-        dut.transfer();
+        dut.tick_sample();
+        dut.tick_commit();
         dut.eval();
         dut.clk = pyc::cpp::Wire<1>(0);
-        dut.tick();
-        dut.transfer();
+        dut.tick_sample();
+        dut.tick_commit();
         dut.eval();
     };
     for (int i = 0; i < 4; i++) cycle();

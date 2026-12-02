@@ -21,12 +21,12 @@ int main(int argc, char** argv) {
     auto cycle = [&]() {
         dut.eval();
         dut.clk = pyc::cpp::Wire<1>(1);
-        dut.tick();
-        dut.transfer();
+        dut.tick_sample();
+        dut.tick_commit();
         dut.eval();
         dut.clk = pyc::cpp::Wire<1>(0);
-        dut.tick();
-        dut.transfer();
+        dut.tick_sample();
+        dut.tick_commit();
         dut.eval();
     };
     for (int i = 0; i < 4; i++) cycle();
@@ -77,7 +77,9 @@ int main(int argc, char** argv) {
     int ok = ((w_38 & 0xFFFFFFFF) == 5) && (((w_30 >> 48) & 0xFF) == 1) &&
              (((w_30 >> 40) & 0xFF) == 0x41) && (((w_30 >> 32) & 0xFF) == 0x42);
     printf("%s\n", ok ? "=== DHRYSTONE GLOBALS PASS ===" : "=== GLOBALS MISMATCH ===");
-    printf("RESULT backend=cpp cycles=%ld seconds=%.3f cycles_per_second=%.1f\n",
-        done ? hc : -1, seconds, (done ? hc : 0) / (seconds > 0 ? seconds : 1e-9));
+    printf("AUTO_PERF_RESULT {\"case\":\"dhrystone\",\"backend\":\"cpp\",\"status\":\"%s\",\"cycles\":%ld,\"seconds\":%.3f,\"cycles_per_s\":%.1f,\"verdict\":\"%s\"}\n",
+        (ok && done) ? "pass" : "fail", done ? hc : -1, seconds,
+        (done ? hc : 0) / (seconds > 0 ? seconds : 1e-9),
+        ok ? "GLOBALS PASS" : "GLOBALS MISMATCH");
     return ok ? 0 : 1;
 }

@@ -105,8 +105,10 @@ int main(int argc, char** argv) {
     printf("Bool/Ch_1/Ch_2 = %llu %02llx %02llx (expect 1 41 42)\n",
         (w_30 >> 48) & 0xFF, (w_30 >> 40) & 0xFF, (w_30 >> 32) & 0xFF);
     printf("%s\n", ok ? "=== DHRYSTONE GLOBALS PASS ===" : "=== GLOBALS MISMATCH ===");
-    printf("RESULT backend=verilator cycles=%ld commits=0 seconds=%.3f cycles_per_second=%.1f\n",
-        done ? hc : c, seconds, (done ? hc : c) / (seconds > 0 ? seconds : 1e-9));
+    printf("AUTO_PERF_RESULT {\"case\":\"dhrystone\",\"backend\":\"verilator\",\"status\":\"%s\",\"cycles\":%ld,\"seconds\":%.3f,\"cycles_per_s\":%.1f,\"verdict\":\"%s\"}\n",
+        (ok && done) ? "pass" : "fail", done ? hc : c, seconds,
+        (done ? hc : c) / (seconds > 0 ? seconds : 1e-9),
+        ok ? "GLOBALS PASS" : "GLOBALS MISMATCH");
     printf("runs=%u\n", runs);
     delete top;
     return ok ? 0 : 1;
