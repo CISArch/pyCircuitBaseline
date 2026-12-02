@@ -199,14 +199,14 @@ private:
 
   void posedge() {
     dut().clk = Wire<1>(1);
-    dut().tick();
-    dut().transfer();
+    dut().tick_sample();
+    dut().tick_commit();
   }
 
   void negedge() {
     dut().clk = Wire<1>(0);
-    dut().tick();
-    dut().transfer();
+    dut().tick_sample();
+    dut().tick_commit();
   }
 
   ReadData sample() const {

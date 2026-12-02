@@ -53,15 +53,15 @@ struct Adapter {
 
   void posedge() {
     dut_.clk = Wire<1>(1);
-    dut_.tick();
-    dut_.transfer();
+    dut_.tick_sample();
+    dut_.tick_commit();
     dut_.eval();
   }
 
   void negedge() {
     dut_.clk = Wire<1>(0);
-    dut_.tick();
-    dut_.transfer();
+    dut_.tick_sample();
+    dut_.tick_commit();
     dut_.eval();
   }
 
