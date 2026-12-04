@@ -79,7 +79,7 @@ if [[ "${vl_rc}" -eq 0 ]]; then
     -Wno-fatal -O3 -j "${PYC_SIM_JOBS:-8}" --Mdir "${out}/verilator" \
     -I"${tc_root}/include/verilog" \
     "${vl_top}" "${baseline_dir}/tools/tb_verilator_vn.cpp" \
-    -CFLAGS "-std=c++17 -O2" -o soc_vn_case_verilator || vl_rc=1
+    -CFLAGS "-std=c++17 -O3" -o soc_vn_case_verilator || vl_rc=1
 fi
 if [[ "${vl_rc}" -eq 0 ]]; then
   "${out}/verilator/soc_vn_case_verilator" "${img}" "${dhry_runs}" || vl_rc=$?
