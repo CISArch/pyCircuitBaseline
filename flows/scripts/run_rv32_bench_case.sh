@@ -176,7 +176,7 @@ build_models() {
   run_step "build-verilator-${core}" "${verilator_bin}" --cc --exe --build \
     --top-module "${core}" -Wno-fatal -O3 -j "${jobs}" --Mdir "${verilator_dir}" \
     "${v_top}" "${prims}" "${tb_dir}/tb_verilator.cpp" \
-    -CFLAGS "-std=c++17 -O2 -I${tb_dir} -I${harness_dir}" \
+    -CFLAGS "-std=c++17 -O3 -I${tb_dir} -I${harness_dir}" \
     -o "${core}_verilator" || return 1
 
   : >"${cache_root}/.build_ok"

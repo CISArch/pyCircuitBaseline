@@ -87,7 +87,7 @@ def main() -> int:
     if args.profile == "dev":
         cflags += ["-O1"]
     else:
-        cflags += ["-O2", "-DNDEBUG"]
+        cflags += ["-O3", "-DNDEBUG"]
 
     include_dirs: list[Path] = []
     for p in manifest.get("include_dirs", []):
