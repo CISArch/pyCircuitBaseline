@@ -53,7 +53,7 @@ else
     pyc_warn "pycircuit runtime headers or libpyc4_runtime.a not found"
     cpp_rc=1
   else
-    g++ -std=c++17 -O1 -I "${tc_include}" -I "$(dirname "${model_cpp}")" \
+    g++ -std=c++17 -O3 -I "${tc_include}" -I "$(dirname "${model_cpp}")" \
       "${baseline_dir}/tools/driver_vn_dhry_timed.cpp" "${model_cpp}" \
       "${rt_lib}" -lpthread \
       -o "${out}/driver_case_cpp" || cpp_rc=1
