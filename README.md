@@ -24,7 +24,8 @@ pyCircuitBaseline/
 │   ├── ibex_small/             # 2-stage RV32IMC_Zicsr
 │   ├── ibex_maxperf/           # 3-stage + WB RV32IMC_Zicsr
 │   ├── cv32e40p/               # 4-stage + OBI RV32IMC_Zicsr
-│   └── rocket/                 # rocketchip：单周期 RV64IMA+Zicsr（riscv-tests 85/86）
+│   ├── rv32_benchmarks/        # RV32IMC 自校验基准镜像（CoreMark/mm/multiply/qsort/median）
+│   ├── rocket/                 # rocketchip：单周期 RV64IMA+Zicsr（riscv-tests 85/86）
 ├── flows/
 │   ├── scripts/run_*.sh        # 各 core 的生成/编译/对拍/性能入口
 │   └── tools/                  # verify_* 对拍器 + summarize_* 性能汇总器
@@ -82,6 +83,19 @@ RISCV_TESTS_DIR=/path/to/riscv-tests RISCV_GCC=riscv64-unknown-elf-gcc \
 # Dhrystone 基准（构建镜像 + 运行 + 全局变量判定）
 flows/scripts/run_soc_vn_dhrystone.sh
 ```
+
+### RV32 基准（双后端）
+
+```bash
+# 构建五张 RV32IMC 自校验镜像（CoreMark/mm/multiply/qsort/median）
+bash designs/rv32_benchmarks/build_bench.sh --bench all
+
+# 同一镜像依次跑 generated C++ 与 Verilator，输出 AUTO_PERF_RESULT
+flows/scripts/run_rv32_bench_case.sh --core ibex_small --bench coremark
+```
+
+镜像仅在自身校验通过时向 0x404 写 42 并 `ebreak`；校验失败写 -1，
+testbench 返回非零，case 以 `status: fail` 结束。
 
 ## 入口与文档
 

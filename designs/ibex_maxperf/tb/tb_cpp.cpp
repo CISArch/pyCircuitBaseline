@@ -3,6 +3,7 @@
 #include <cpp/pyc_bits.hpp>
 
 #include "ibex_harness.hpp"
+#include "tick_compat.hpp"
 #include "ibex_maxperf.hpp"
 
 namespace {
@@ -31,14 +32,12 @@ public:
   void settle() { dut.eval(); }
   void posedge() {
     dut.clk = Wire<1>(1);
-    dut.tick();
-    dut.transfer();
+    ibex_baseline::tick_edge(dut);
     dut.eval();
   }
   void negedge() {
     dut.clk = Wire<1>(0);
-    dut.tick();
-    dut.transfer();
+    ibex_baseline::tick_edge(dut);
   }
 
   ibex_baseline::Outputs sample() const {
