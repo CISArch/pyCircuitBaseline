@@ -12,6 +12,7 @@
 
 using pyc::cpp::Wire;
 
+#include "tick_compat.hpp"
 #include "ibex_harness.hpp"
 
 #ifndef MODEL_CLASS
@@ -51,15 +52,13 @@ struct Adapter {
 
   void posedge() {
     dut_.clk = Wire<1>(1);
-    dut_.tick_sample();
-    dut_.tick_commit();
+    rocket_tools::tick_edge(dut_);
     dut_.eval();
   }
 
   void negedge() {
     dut_.clk = Wire<1>(0);
-    dut_.tick_sample();
-    dut_.tick_commit();
+    rocket_tools::tick_edge(dut_);
     dut_.eval();
   }
 

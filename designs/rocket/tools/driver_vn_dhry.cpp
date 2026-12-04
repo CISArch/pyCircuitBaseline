@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include "tick_compat.hpp"
 #include "SocVn__p3a6a7e77.hpp"
 using pyc::gen::SocVn__p3a6a7e77;
 int main(int argc, char** argv) {
@@ -19,12 +20,10 @@ int main(int argc, char** argv) {
     auto cycle = [&]() {
         dut.eval();
         dut.clk = pyc::cpp::Wire<1>(1);
-        dut.tick_sample();
-        dut.tick_commit();
+        rocket_tools::tick_edge(dut);
         dut.eval();
         dut.clk = pyc::cpp::Wire<1>(0);
-        dut.tick_sample();
-        dut.tick_commit();
+        rocket_tools::tick_edge(dut);
         dut.eval();
     };
     for (int i = 0; i < 4; i++) cycle();
