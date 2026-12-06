@@ -68,6 +68,7 @@ def main() -> int:
     ap.add_argument("--tb", action="append", default=[], help="Additional C++ translation unit(s) to compile")
     ap.add_argument("--out", required=True, help="Output executable path")
     ap.add_argument("--profile", choices=["dev", "release"], default=os.environ.get("PYC_BUILD_PROFILE", "release"))
+    ap.add_argument("--cxx-opt", default=os.environ.get("PYC_OPT_CXX_OPT"), help="Override the profile optimization flag (e.g. -O3)")
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 1)))
     ap.add_argument("--cxx", default=os.environ.get("CXX", "clang++"))
     ap.add_argument("--extra-include", action="append", default=[])
@@ -84,7 +85,9 @@ def main() -> int:
 
     std = str(manifest.get("cxx_standard", "c++17"))
     cflags = [f"-std={std}"]
-    if args.profile == "dev":
+    if args.cxx_opt:
+        cflags += [args.cxx_opt, "-DNDEBUG"]
+    elif args.profile == "dev":
         cflags += ["-O1"]
     else:
         cflags += ["-O3", "-DNDEBUG"]

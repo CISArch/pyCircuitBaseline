@@ -26,7 +26,7 @@ EOF
 core=""
 bench=""
 image=""
-max_cycles="${PYC_RV32_MAX_CYCLES:-100000000}"
+max_cycles="${PYC_OPT_RUN_MAX_CYCLES:-${PYC_RV32_MAX_CYCLES:-100000000}}"
 signature_value=42
 expected_trap_cause=3
 
@@ -71,8 +71,11 @@ verilator_dir="${cache_root}/verilator"
 cpp_exe="${model_dir}/${core}_cpp"
 verilator_exe="${verilator_dir}/${core}_verilator"
 log_dir="${cache_root}/logs"
-logic_depth="${PYC_RV32_LOGIC_DEPTH:-1024}"
-jobs="${PYC_SIM_JOBS:-8}"
+cxx_opt="${PYC_OPT_CXX_OPT:--O3}"
+verilator_opt="${PYC_OPT_VERILATOR_OPT:--O3}"
+extra_pycc_args="${PYC_OPT_EXTRA_PYCC_ARGS:-}"
+logic_depth="${PYC_OPT_LOGIC_DEPTH:-${PYC_RV32_LOGIC_DEPTH:-1024}}"
+jobs="${PYC_OPT_BUILD_JOBS:-${PYC_SIM_JOBS:-8}}"
 mkdir -p "${model_dir}" "${log_dir}"
 
 emit_fail() {
@@ -150,17 +153,17 @@ build_models() {
       python3 -m pycircuit.cli emit "${core_dir}/${core}.py" -o "${model_dir}/${core}.pyc"
   ) || return 1
   run_step "pycc-cpp-${core}" "${PYCC}" "${model_dir}/${core}.pyc" --emit=cpp \
-    --out-dir="${cpp_dir}" --logic-depth="${logic_depth}" \
+    --out-dir="${cpp_dir}" --logic-depth="${logic_depth}" ${extra_pycc_args} \
     --profile-json="${model_dir}/cpp_profile.json" || return 1
   run_step "pycc-verilog-${core}" "${PYCC}" "${model_dir}/${core}.pyc" --emit=verilog \
-    --out-dir="${verilog_dir}" --logic-depth="${logic_depth}" \
+    --out-dir="${verilog_dir}" --logic-depth="${logic_depth}" ${extra_pycc_args} \
     --profile-json="${model_dir}/verilog_profile.json" || return 1
 
   local manifest="${cpp_dir}/cpp_compile_manifest.json"
   [[ -f "${manifest}" ]] || { say "missing cpp manifest: ${manifest}"; return 1; }
   run_step "build-cpp-${core}" python3 "${repo_root}/flows/tools/build_cpp_manifest.py" \
     --manifest "${manifest}" --tb "${tb_dir}/tb_cpp.cpp" --out "${cpp_exe}" \
-    --profile release --jobs "${jobs}" --cxx "${CXX:-g++}" \
+    --profile release --cxx-opt="${PYC_OPT_CXX_OPT:--O3}" --jobs "${jobs}" --cxx "${CXX:-g++}" \
     --extra-include "${cpp_dir}" --extra-include "${tb_dir}" \
     --extra-include "${harness_dir}" || return 1
 
@@ -174,9 +177,9 @@ build_models() {
   local prims="${verilog_dir}/pyc_primitives.v"
   [[ -f "${prims}" ]] || { say "missing ${prims}"; return 1; }
   run_step "build-verilator-${core}" "${verilator_bin}" --cc --exe --build \
-    --top-module "${core}" -Wno-fatal -O3 -j "${jobs}" --Mdir "${verilator_dir}" \
+    --top-module "${core}" -Wno-fatal ${verilator_opt} -j "${jobs}" --Mdir "${verilator_dir}" \
     "${v_top}" "${prims}" "${tb_dir}/tb_verilator.cpp" \
-    -CFLAGS "-std=c++17 -O3 -I${tb_dir} -I${harness_dir}" \
+    -CFLAGS "-std=c++17 ${cxx_opt} -I${tb_dir} -I${harness_dir}" \
     -o "${core}_verilator" || return 1
 
   : >"${cache_root}/.build_ok"

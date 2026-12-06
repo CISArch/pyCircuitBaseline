@@ -14,7 +14,13 @@ gcc="${RISCV_GCC:?set RISCV_GCC to riscv64-unknown-elf-gcc}"
 objcopy="$(echo "${gcc}" | sed 's/gcc/objcopy/')"
 out="$(pyc_out_root)/baselines/soc_vn_case"
 tc_root="${PYC_TOOLCHAIN_ROOT:-$(pyc_toolchain_root 2>/dev/null || true)}"
-dhry_runs="${DHRY_RUNS:-1000}"
+# unified options (PYC_OPT_*, see monitor baselines/options.yaml)
+logic_depth="${PYC_OPT_LOGIC_DEPTH:-4096}"
+cxx_opt="${PYC_OPT_CXX_OPT:--O3}"
+verilator_opt="${PYC_OPT_VERILATOR_OPT:--O3}"
+jobs="${PYC_OPT_BUILD_JOBS:-${PYC_SIM_JOBS:-8}}"
+extra_pycc_args="${PYC_OPT_EXTRA_PYCC_ARGS:-}"
+dhry_runs="${PYC_OPT_RUN_DHRY_RUNS:-${DHRY_RUNS:-1000}}"
 img="${out}/dhry/dhrystone64_${dhry_runs}.img"
 mkdir -p "${out}/dhry" "${out}/model/device/verilog" "${out}/verilator"
 
@@ -34,7 +40,7 @@ if [[ ! -f "${out}/model/project_manifest.json" ]]; then
   rm -rf "${out}/model"
   PYTHONPATH="$(pyc_pythonpath)" PYTHONDONTWRITEBYTECODE=1 \
     python3 -m pycircuit.cli build "${baseline_dir}/tb/test_soc_vn.py" \
-    --out-dir "${out}/model" --target cpp --jobs "${PYC_SIM_JOBS:-8}" --logic-depth 4096 || true
+    --out-dir "${out}/model" --target cpp --jobs "${jobs}" --logic-depth "${logic_depth}" || true
 fi
 model_cpp="$(find "${out}/model/device/cpp" -name 'SocVn*.cpp' 2>/dev/null | head -1)"
 if [[ -z "${model_cpp}" ]]; then
@@ -53,7 +59,7 @@ else
     pyc_warn "pycircuit runtime headers or libpyc4_runtime.a not found"
     cpp_rc=1
   else
-    g++ -std=c++17 -O3 -I "${tc_include}" -I "$(dirname "${model_cpp}")" \
+    g++ -std=c++17 ${cxx_opt} -I "${tc_include}" -I "$(dirname "${model_cpp}")" \
       "${baseline_dir}/tools/driver_vn_dhry_timed.cpp" "${model_cpp}" \
       "${rt_lib}" -lpthread \
       -o "${out}/driver_case_cpp" || cpp_rc=1
@@ -71,15 +77,15 @@ if [[ ! -f "${design_pyc}" ]]; then
   vl_rc=1
 else
   "${PYCC}" "${design_pyc}" --emit=verilog --flatten \
-    -o "${vl_top}" --logic-depth=4096 || vl_rc=1
+    -o "${vl_top}" --logic-depth="${logic_depth}" ${extra_pycc_args} || vl_rc=1
 fi
 if [[ "${vl_rc}" -eq 0 ]]; then
   verilator_bin="${VERILATOR:-verilator}"
   "${verilator_bin}" --cc --exe --build --top-module TestSocVn \
-    -Wno-fatal -O3 -j "${PYC_SIM_JOBS:-8}" --Mdir "${out}/verilator" \
+    -Wno-fatal ${verilator_opt} -j "${jobs}" --Mdir "${out}/verilator" \
     -I"${tc_root}/include/verilog" \
     "${vl_top}" "${baseline_dir}/tools/tb_verilator_vn.cpp" \
-    -CFLAGS "-std=c++17 -O3" -o soc_vn_case_verilator || vl_rc=1
+    -CFLAGS "-std=c++17 ${cxx_opt}" -o soc_vn_case_verilator || vl_rc=1
 fi
 if [[ "${vl_rc}" -eq 0 ]]; then
   "${out}/verilator/soc_vn_case_verilator" "${img}" "${dhry_runs}" || vl_rc=$?
