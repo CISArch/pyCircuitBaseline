@@ -1,5 +1,7 @@
 
+#ifndef DATA_SIZE
 #define DATA_SIZE 8192 
+#endif
 
 type input_data[DATA_SIZE] = 
 {

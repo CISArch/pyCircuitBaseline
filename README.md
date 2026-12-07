@@ -106,13 +106,26 @@ bash designs/rv32_benchmarks/build_bench.sh --bench all
 # 同一镜像依次跑 generated C++ 与 Verilator，输出 AUTO_PERF_RESULT
 flows/scripts/run_rv32_bench_case.sh --core ibex_small --bench coremark
 
-# DUT 也可用环境变量 PYC_OPT_CORE 指定（默认 ibex_small，可选 ibex_maxperf/cv32e40p）；
+# 跑 RV32 核必须显式指定 PYC_OPT_CORE（无默认；可选 ibex_small|ibex_maxperf|cv32e40p）；
 # monitor 提测时以任务参数 PYC_OPT_CORE=cv32e40p 传入
 PYC_OPT_CORE=cv32e40p flows/scripts/run_rv32_bench_case.sh --bench coremark
 ```
 
 镜像仅在自身校验通过时向 0x404 写 42 并 `ebreak`；校验失败写 -1，
 testbench 返回非零，case 以 `status: fail` 结束。
+
+### Rocket SoC 基准（双后端）
+
+```bash
+# 五条基准移植为 RV64（soc_vn 64KiB RAM 布局），与 Dhrystone 共享 soc_vn 模型；
+# 不带 PYC_OPT_CORE 时默认走此路径（六条 case 同 DUT）
+flows/scripts/run_bench_case.sh --bench coremark
+PYC_OPT_CORE=cv32e40p flows/scripts/run_bench_case.sh --bench coremark  # 显式指定时派发到 RV32 核
+```
+
+基准自检经 `main` 返回值（0 = 通过）由 start.S 编码到两个固定 halt 地址
+（0x80007F00 = pass / 0x80007E00 = fail），runner 轮询 commit PC 判定；
+镜像预算 text ≤ 0x7D00、data+bss ≤ 0x6E00，由 link.ld 断言守卫。
 
 ## 入口与文档
 

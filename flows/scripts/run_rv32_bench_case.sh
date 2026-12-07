@@ -21,11 +21,11 @@ usage() {
 usage: run_rv32_bench_case.sh [--core <ibex_small|ibex_maxperf|cv32e40p>] --bench <name>
          [--image PATH] [--max-cycles N] [--signature-value N]
          [--expected-trap-cause N]
-         --core defaults to $PYC_OPT_CORE (ibex_small if neither is set)
+         --core is required (no default; the bench dispatcher passes it)
 EOF
 }
 
-core="${PYC_OPT_CORE:-ibex_small}"
+core=""
 bench=""
 image=""
 max_cycles="${PYC_OPT_RUN_MAX_CYCLES:-${PYC_RV32_MAX_CYCLES:-100000000}}"
