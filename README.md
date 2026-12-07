@@ -92,6 +92,10 @@ bash designs/rv32_benchmarks/build_bench.sh --bench all
 
 # 同一镜像依次跑 generated C++ 与 Verilator，输出 AUTO_PERF_RESULT
 flows/scripts/run_rv32_bench_case.sh --core ibex_small --bench coremark
+
+# DUT 也可用环境变量 PYC_OPT_CORE 指定（默认 ibex_small，可选 ibex_maxperf/cv32e40p）；
+# monitor 提测时以任务参数 PYC_OPT_CORE=cv32e40p 传入
+PYC_OPT_CORE=cv32e40p flows/scripts/run_rv32_bench_case.sh --bench coremark
 ```
 
 镜像仅在自身校验通过时向 0x404 写 42 并 `ebreak`；校验失败写 -1，

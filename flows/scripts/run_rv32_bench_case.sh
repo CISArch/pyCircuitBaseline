@@ -2,9 +2,10 @@
 # RV32 benchmark case: build or reuse the per-core C++ and Verilator models,
 # run one benchmark image on both backends, emit two AUTO_PERF_RESULT lines.
 #
-# Usage: run_rv32_bench_case.sh --core <ibex_small|ibex_maxperf|cv32e40p>
+# Usage: run_rv32_bench_case.sh [--core <ibex_small|ibex_maxperf|cv32e40p>]
 #          --bench <name> [--image PATH] [--max-cycles N]
 #          [--signature-value N] [--expected-trap-cause N]
+# --core defaults to $PYC_OPT_CORE (ibex_small if neither is set).
 #
 # The harness exit code is the correctness gate (signature at 0x404 and trap
 # cause 3); a case passes only when both backends pass with equal cycles.
@@ -17,13 +18,14 @@ say() { echo "[rv32bench] $*" >&2; }
 
 usage() {
   cat >&2 <<'EOF'
-usage: run_rv32_bench_case.sh --core <ibex_small|ibex_maxperf|cv32e40p> --bench <name>
+usage: run_rv32_bench_case.sh [--core <ibex_small|ibex_maxperf|cv32e40p>] --bench <name>
          [--image PATH] [--max-cycles N] [--signature-value N]
          [--expected-trap-cause N]
+         --core defaults to $PYC_OPT_CORE (ibex_small if neither is set)
 EOF
 }
 
-core=""
+core="${PYC_OPT_CORE:-ibex_small}"
 bench=""
 image=""
 max_cycles="${PYC_OPT_RUN_MAX_CYCLES:-${PYC_RV32_MAX_CYCLES:-100000000}}"
