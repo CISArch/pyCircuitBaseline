@@ -4,7 +4,7 @@
 
 Single-cycle RV64IMA+Zicsr core (von Neumann, flat program/data space) at `designs/rocket/soc_vn.py`, as a
 pyCircuit design. Instruction fetch, loads and stores are live memory
-requests against two `byte_mem` instances; the debug port loads arbitrary
+requests against two `async_mem` instances; the debug port loads arbitrary
 flat images before release.
 
 ## Verification
@@ -145,7 +145,7 @@ P/V (C++ / Verilator): hierarchical 0.235, flatten 0.240 (+2.1%); the gain
 is entirely on the C++ side. Flatten is safe on this design (both emits
 compile; flattened model keeps the `soc_dmem` member name so the existing
 driver diagnostics still compile) but the win is small: the hierarchy here
-is one thin wrapper (TestSocVn -> SocVn -> 2x byte_mem), so there is little
+is one thin wrapper (TestSocVn -> SocVn -> 2x async_mem), so there is little
 per-module dispatch tax to remove — unlike deep-module designs where
 flatten pays off much larger. Verilog emit on dev@f84d0ee still requires
 PR #100 for both modes.

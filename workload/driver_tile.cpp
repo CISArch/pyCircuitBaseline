@@ -2,7 +2,7 @@
 // 装载：dmem 阵列成员 pokeByte 平铺 dhrystone.img（基址 0x80000000，字节偏移 0 起）。
 // htif：轮询 tohost（+0x1000）→ magic 0x02000000 → sys_write/sys_exit 处理 → fromhost=1 ack（poke +0x1040）。
 // PASS 判据：sys_exit(code) → tohost=(code<<1)|1 且 code==0；同时打印完成拍数与 cycles/s。
-// TODO(integration)：dmem 阵列成员名（u_dcache→内部 mem_model→byte_mem "array"）以生成头文件为准；
+// TODO(integration)：dmem 阵列成员名（u_dcache→内部 mem_model→async_mem "array"）以生成头文件为准；
 //                    周期驱动 API 名（comb/tick/tick_commit 或 step）以生成代码为准（参照 essent r18 driver.cpp）。
 #include <chrono>
 #include <cstdio>

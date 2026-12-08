@@ -45,7 +45,7 @@ def tb(t: TestBench) -> None:
     t.clock("clk")
     t.reset("rst", cycles_asserted=4, cycles_deasserted=1)
 
-    # --- byte_mem: per-address single write/read sweep ---
+    # --- async_mem: per-address single write/read sweep ---
     t.drive("b_wvalid", 1, at=10)
     t.drive("b_wstrb", 0xFF, at=10)
     t.drive("b_waddr", 0x00, at=10)

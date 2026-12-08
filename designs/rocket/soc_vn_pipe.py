@@ -63,9 +63,9 @@ def soc_vn_pipe(m: Circuit, clk, rst, dbg_mode, dbg_ld_valid, dbg_ld_addr, dbg_l
     ld_data_r = m.out("ld_data", clk=clk, rst=rst, width=64, init=u(64, 0))
     ld_pend = m.out("ld_pend", clk=clk, rst=rst, width=1, init=u(1, 0))
 
-    # ---- imem: byte_mem instance 1 (async fetch at pc) ----
+    # ---- imem: async_mem instance 1 (async fetch at pc) ----
     imem_wsel = dbg_ld_valid & (dbg_ld_addr[15:16] == ZERO)
-    imem = m.byte_mem(clk, raddr=pc_off, wvalid=imem_wsel,
+    imem = m.async_mem(clk, raddr=pc_off, wvalid=imem_wsel,
                       waddr=dbg_ld_addr[0:15], wdata=dbg_ld_data,
                       wstrb=dbg_ld_strb, depth=32768, name="soc_imem")
     insn1 = imem[0:32]
@@ -156,7 +156,7 @@ def soc_vn_pipe(m: Circuit, clk, rst, dbg_mode, dbg_ld_valid, dbg_ld_addr, dbg_l
 
     st_off = st_addr[0:15]
     st_waddr = st_off + u(16, 8)
-    # ---- dmem: byte_mem instance 2 (data+stack; base +8 skips broken word 0) ----
+    # ---- dmem: async_mem instance 2 (data+stack; base +8 skips broken word 0) ----
     dbg_w0 = (cat(u(4, 0), dbg_dmem_sel) << u(16, 3)) + u(16, 8)
     dbg_dload = dbg_ld_valid & (dbg_ld_addr[15:16] == ONE)
     dmem_wvalid = is_st | (amo_pend & run) | dbg_dload
@@ -166,7 +166,7 @@ def soc_vn_pipe(m: Circuit, clk, rst, dbg_mode, dbg_ld_valid, dbg_ld_addr, dbg_l
     dmem_wdata = dbg_ld_data
     dmem_wdata = v2 if is_st else dmem_wdata
     dmem_wdata = amo_data_r if (amo_pend & run) else dmem_wdata
-    dmem = m.byte_mem(clk, raddr=dmem_raddr, wvalid=dmem_wvalid,
+    dmem = m.async_mem(clk, raddr=dmem_raddr, wvalid=dmem_wvalid,
                       waddr=dmem_waddr, wdata=dmem_wdata,
                       wstrb=dmem_wstrb, depth=33000, name="soc_dmem")
     dmem_rdata = dmem

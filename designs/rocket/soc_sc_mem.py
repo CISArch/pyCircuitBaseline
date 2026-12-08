@@ -1,4 +1,4 @@
-# 单周期 CPU + 真内存（byte_mem imem/dmem）+ dbg 装载接口
+# 单周期 CPU + 真内存（async_mem imem/dmem）+ dbg 装载接口
 # 无流水线 → 无 DelayLoop lane 合并 bug → 全指令正确执行
 from __future__ import annotations
 
@@ -29,11 +29,11 @@ def soc_sc_mem(m: Circuit, dbg_mode,
     # ===== 唯一流水线寄存器：pc（DelayLoop，独立 lane 0）=====
     pc = m.out('pc', clk=clk, rst=rst, width=40, init=u(40, 0))
 
-    # ===== imem（byte_mem，comb 读）=====
+    # ===== imem（async_mem，comb 读）=====
     iaddr_sel = dbg_i_raddr[0:AW_I] if is_dbg else pc[0:AW_I]
     iwaddr_sel = dbg_i_waddr[0:AW_I]
     iwv_sel = dbg_i_wvalid if is_dbg else ZERO
-    imem = m.byte_mem(clk,
+    imem = m.async_mem(clk,
                       raddr=iaddr_sel,
                       wvalid=iwv_sel,
                       waddr=iwaddr_sel,
@@ -96,7 +96,7 @@ def soc_sc_mem(m: Circuit, dbg_mode,
     dwdata_sel = dbg_d_wdata if is_dbg else v2
     dv_sel = dbg_d_wvalid if is_dbg else (is_store & run & ONE)
     wstrb_sel = dbg_d_wstrb if is_dbg else u(8, 0xFF)
-    dmem = m.byte_mem(clk,
+    dmem = m.async_mem(clk,
                       raddr=daddr_sel,
                       wvalid=dv_sel,
                       waddr=dwaddr_sel,

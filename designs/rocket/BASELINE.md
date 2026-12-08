@@ -1,7 +1,7 @@
 # rocketchip — single-cycle RV64IMA+Zicsr core (soc_vn)
 
 Single-cycle von Neumann RV64IMA+Zicsr core written in pyCircuit. Program and
-data live in one flat address space backed by two byte_mem instances (imem
+data live in one flat address space backed by two async_mem instances (imem
 32 KiB at 0x80000000, dmem 32 KiB + stack window at 0x80008000); the CPU issues
 fetch/load/store requests every cycle instead of reading a combinational ROM.
 
