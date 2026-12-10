@@ -2,7 +2,7 @@ import re
 import os
 
 root = "/home/lidongzhe/pycircuit-workspace/pyCircuit-monitor/baselines/pyCircuitBaseline/designs/rv32_benchmarks/riscv_tests"
-out = "/home/lidongzhe/pycircuit-workspace/pyCircuit-monitor/baselines/pyCircuitBaseline/designs/rocket/programs/bench/dataset"
+out = "/home/lidongzhe/pycircuit-workspace/pyCircuit-monitor/baselines/pyCircuitBaseline/designs/rocket_hand/programs/bench/dataset"
 os.makedirs(out, exist_ok=True)
 
 

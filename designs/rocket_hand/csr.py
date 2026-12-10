@@ -44,7 +44,7 @@ SCOPE-CUT 清单（全部显式，对应「不准静默降级」）：
 from __future__ import annotations
 
 from pycircuit import Circuit, function, module, u
-from rocket.params import VADDR, XLEN
+from rocket_hand.params import VADDR, XLEN
 
 # ---------------- 参数/宽度 ----------------
 MTVEC_W = 32        # mtvecWidth = paddrBits(32) min xLen（CSR.scala:478）

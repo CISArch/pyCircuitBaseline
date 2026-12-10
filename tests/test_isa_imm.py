@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "designs"))
 
 from pycircuit import Circuit, module, testbench, Tb, u
 
-from rocket.isa import imm_b, imm_i, imm_j, imm_s, imm_u, imm_z
+from rocket_hand.isa import imm_b, imm_i, imm_j, imm_s, imm_u, imm_z
 
 
 @module

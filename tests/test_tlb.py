@@ -1,10 +1,10 @@
-# tests for designs/rocket/tlb.py (bare-metal TLB: passthrough + PMP/PMA)
+# tests for designs/rocket_hand/tlb.py (bare-metal TLB: passthrough + PMP/PMA)
 # Cases: passthrough paddr/cacheable; misaligned ld/st; PMP NAPOT in/out + M-mode
 # ignore + locked deny; TOR region incl. exclusive end; PMA range deny; S-mode
 # default deny; satp.mode=8 -> miss (CAM/PTW SCOPE-CUT: ptw.req stays 0).
 from pycircuit import Circuit, module, testbench, Tb, u
 
-from rocket.tlb import tlb
+from rocket_hand.tlb import tlb
 
 
 @module

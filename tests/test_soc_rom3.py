@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from pycircuit import Circuit, module, testbench, Tb
 
-from designs.rocket.soc_rom3 import soc_rom3
+from designs.rocket_hand.soc_rom3 import soc_rom3
 
 
 @module

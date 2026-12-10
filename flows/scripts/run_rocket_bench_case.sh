@@ -38,7 +38,7 @@ iterations="${PYC_OPT_BENCH_ITERATIONS:-10}"
 
 pyc_find_pycc
 repo_root="${PYC_ROOT_DIR}"
-baseline_dir="${repo_root}/designs/rocket"
+baseline_dir="${repo_root}/designs/rocket_hand"
 bench_root="${repo_root}/designs/rv32_benchmarks"
 bench_prog="${baseline_dir}/programs/bench"
 gcc="${RISCV_GCC:?set RISCV_GCC to riscv64-unknown-elf-gcc}"

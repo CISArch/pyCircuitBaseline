@@ -15,7 +15,7 @@ PYC_COMPILER_ROOT ?=
 PYC_IBEX_PROGRAM ?= rv32i_smoke
 PWD := $(shell pwd)
 
-.PHONY: all check test test-contract run boom-dhry tools-help clean venv-test
+.PHONY: all check check-submodules test test-contract run boom-dhry tools-help clean venv-test
 
 all: check
 
@@ -29,12 +29,18 @@ check:
 	@test "$(PY_MAJ)" -gt 3 -o \( "$(PY_MAJ)" -eq 3 -a "$(PY_MIN)" -ge 10 \) || \
 		{ echo "需要 Python >= 3.10（当前 $(PY_VER)）；用 PY=python3.12 重跑"; exit 1; }
 	@echo "== [check] 编译所有 .py (python $(PY_VER)) =="
-	@find . -name '*.py' -not -path './.git/*' -print0 | xargs -0 $(PY) -m py_compile
+	@find . -name '*.py' -not -path './.git/*' -not -path './third_party/*' -print0 | xargs -0 $(PY) -m py_compile
 	@echo "== [check] bash 语法 =="
 	@for s in $$(find flows/scripts -name '*.sh'); do bash -n "$$s"; done
 	@echo "== [check] 工具 --help 冒烟 =="
 	@for t in flows/tools/*.py; do $(PY) "$$t" --help >/dev/null 2>&1 && echo "ok  $$t" || { echo "FAIL $$t"; exit 1; }; done
+	@echo "== [check] 子模块一致性 + 环境 =="
+	@$(PY) tools/check_submodules.py
 	@echo "check: PASS"
+
+# 只跑子模块/环境检查（make check 已包含）
+check-submodules:
+	@$(PY) tools/check_submodules.py
 
 # pytest（纯 Python 部分；pycc 依赖用例自动 skip）
 test:
