@@ -33,13 +33,15 @@ public:
 
   void posedge() {
     dut.clk = Wire<1>(1);
-    ibex_baseline::tick_edge(dut);
+    dut.tick_sample();
+    dut.tick_commit();
     dut.eval();
   }
 
   void negedge() {
     dut.clk = Wire<1>(0);
-    ibex_baseline::tick_edge(dut);
+    dut.tick_sample();
+    dut.tick_commit();
   }
 
   ibex_baseline::Outputs sample() const {

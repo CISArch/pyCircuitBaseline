@@ -29,7 +29,7 @@ int main(int argc, char **argv) {
   const auto cycle = [&]() {
     dut.eval();
     dut.clk = pyc::cpp::Wire<1>(1);
-    dut.tick();
+    dut.tick_sample();
     dut.clk = pyc::cpp::Wire<1>(0);
     dut.eval();
   };

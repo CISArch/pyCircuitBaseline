@@ -52,13 +52,15 @@ struct Adapter {
 
   void posedge() {
     dut_.clk = Wire<1>(1);
-    rocket_tools::tick_edge(dut_);
+    dut_.tick_sample();
+    dut_.tick_commit();
     dut_.eval();
   }
 
   void negedge() {
     dut_.clk = Wire<1>(0);
-    rocket_tools::tick_edge(dut_);
+    dut_.tick_sample();
+    dut_.tick_commit();
     dut_.eval();
   }
 

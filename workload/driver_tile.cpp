@@ -36,10 +36,10 @@ int main(int argc, char **argv) {
   const auto cycle = [&]() {
     dut.comb();
     dut.clock = pyc::cpp::Wire<1>(1);
-    dut.tick(); dut.tick_commit();
+    dut.tick_sample(); dut.tick_commit();
     dut.comb();
     dut.clock = pyc::cpp::Wire<1>(0);
-    dut.tick(); dut.tick_commit();
+    dut.tick_sample(); dut.tick_commit();
   };
 
   // 复位：rst_dbg=1 保持 4 拍（装载走构造期 poke，无需 dbg 端口时序）
