@@ -87,6 +87,10 @@ int main(int argc, char **argv) {
   g_mmio[6] = &root->TestHarness__DOT__AXI4RAM_1_rst_i1_mem_7__DOT__mem;
   g_mmio[7] = &root->TestHarness__DOT__AXI4RAM_1_rst_i1_mem_8__DOT__mem;
 
+  // Verilator runs the initial blocks (memory zeroing) on the first eval, so
+  // preload only after that point.
+  top.clock = 0; top.pyc_clk = 0; top.reset = 1; top.pyc_rst = 1;
+  top.eval();
   for (size_t i = 0; i < bytes.size(); ++i) poke8(i, bytes[i]);
   install_verdict_stub(kHaltOk, 1);
   install_verdict_stub(kHaltFail, 2);
