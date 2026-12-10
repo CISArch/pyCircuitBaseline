@@ -1,9 +1,9 @@
-// Direct-load bench driver for the fir2pyc-generated TestHarness.
+// Direct-load bench driver for the fir2pyc-generated TestHarness (bench variant).
 //
-// The bench variant stubs SimDTM, so there is no debug transport: the image is
-// poked straight into the SimAXIMem byte lanes and the reset vector points at
-// the RAM base. The run ends on a bench halt PC, a Dhrystone result block, or
-// an HTIF exit command (HTIF=1 for printf/tests images).
+// The image is poked straight into the SimAXIMem byte lanes and the reset vector
+// points at the RAM base. The bench halt addresses are replaced by a stub that
+// stores a sentinel word into RAM, so completion is observed by reading the same
+// memory word the Verilator testbench reads (symmetric verdict, symmetric cycles).
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -20,14 +20,15 @@ using pyc::gen::TestHarness;
 using Lane = pyc::cpp::pycSyncMemNM<25, 8, 33554432, 1, 1, true>;
 
 constexpr unsigned long long kBase = 0x80000000ull;
-constexpr unsigned long long kToHost = 0x80001000ull;
-constexpr unsigned long long kFromHost = 0x80001040ull;
 constexpr unsigned long long kHaltOk = 0x80007F00ull;
 constexpr unsigned long long kHaltFail = 0x80007E00ull;
-constexpr unsigned long long kResults = 0x80007F00ull;
-constexpr unsigned kResultsMagic = 0xD09E2011u;
+// Uncached MMIO window: the verdict store bypasses the D-cache, so both the
+// C++ model and the Verilator tb observe it at the same cycle.
+constexpr unsigned long long kMmioBase = 0x60000000ull;
+constexpr unsigned long long kVerdictOff = 0x100ull;
 
 Lane *g_lanes[8] = {};
+pyc::cpp::pycSyncMemNM<9, 8, 512, 1, 1, true> *g_mmio[8] = {};
 
 Lane *lane_of(unsigned long long off) { return g_lanes[7 - (off & 7u)]; }
 unsigned char peek8(unsigned long long off) {
@@ -36,14 +37,13 @@ unsigned char peek8(unsigned long long off) {
 void poke8(unsigned long long off, unsigned char v) {
   lane_of(off)->pokeEntry(off >> 3, v);
 }
-unsigned long long read64(unsigned long long addr) {
-  unsigned long long off = addr - kBase, v = 0;
-  for (int i = 7; i >= 0; --i) v = (v << 8) | peek8(off + i);
-  return v;
+void poke32(unsigned long long off, unsigned v) {
+  for (int i = 0; i < 4; ++i) poke8(off + i, (v >> (8 * i)) & 0xffu);
 }
-void write64(unsigned long long addr, unsigned long long v) {
-  unsigned long long off = addr - kBase;
-  for (int i = 0; i < 8; ++i) poke8(off + i, static_cast<unsigned char>(v >> (8 * i)));
+unsigned peek32(unsigned long long off) {
+  unsigned v = 0;
+  for (int i = 3; i >= 0; --i) v = (v << 8) | peek8(off + i);
+  return v;
 }
 
 bool load_image(const char *path, std::vector<unsigned char> &bytes) {
@@ -59,40 +59,12 @@ bool load_image(const char *path, std::vector<unsigned char> &bytes) {
   return got == bytes.size();
 }
 
-// Minimal HTIF proxy for printf/test images: the guest writes a syscall
-// request to tohost and spins on fromhost, so the driver answers write/exit
-// the way fesvr would.
-bool service_htif(int &exit_code, bool &done) {
-  unsigned long long tohost = read64(kToHost);
-  if (!tohost) return false;
-  write64(kToHost, 0);
-  unsigned cmd = static_cast<unsigned>((tohost >> 48) & 0xff);
-  unsigned long long payload = tohost & 0x0000ffffffffffffull;
-  if (payload & 1) {
-    exit_code = static_cast<int>(payload >> 1);
-    done = true;
-    write64(kFromHost, (static_cast<unsigned long long>(cmd) << 48) | 1ull);
-    return true;
-  }
-  unsigned long long resp = 0;
-  unsigned long long n = read64(payload);
-  if (n == 64) {  // SYS_write(fd, buf, len)
-    unsigned long long fd = read64(payload + 8);
-    unsigned long long buf = read64(payload + 16);
-    unsigned long long len = read64(payload + 24);
-    if (fd <= 2) {
-      for (unsigned long long i = 0; i < len; ++i)
-        std::fputc(peek8(buf - kBase + i), fd == 2 ? stderr : stdout);
-      std::fflush(stdout);
-    }
-    resp = len;
-  } else if (n == 93) {  // SYS_exit(code)
-    exit_code = static_cast<int>(read64(payload + 8));
-    done = true;
-  }
-  write64(payload, resp);
-  write64(kFromHost, (static_cast<unsigned long long>(cmd) << 48) | 1ull);
-  return true;
+// lui t0,0x60000 ; addi t0,t0,0x100 ; addi t1,zero,S ; sw t1,0(t0) ; j .
+void install_verdict_stub(unsigned long long addr, unsigned sentinel) {
+  const unsigned code[5] = {0x600002b7u, 0x10028293u,
+                            sentinel == 1 ? 0x00100313u : 0x00200313u,
+                            0x0062a023u, 0x0000006fu};
+  for (int i = 0; i < 5; ++i) poke32(addr - kBase + 4 * i, code[i]);
 }
 
 }  // namespace
@@ -101,7 +73,6 @@ int main(int argc, char **argv) {
   const char *img = argc > 1 ? argv[1] : "bench.img";
   long max_cycles = argc > 2 ? std::atol(argv[2]) : 4000000L;
   const char *case_name = argc > 3 ? argv[3] : "bench";
-  const bool htif_enabled = std::getenv("HTIF") != nullptr;
 
   std::vector<unsigned char> bytes;
   if (!load_image(img, bytes)) {
@@ -120,24 +91,34 @@ int main(int argc, char **argv) {
       dut.mem__inst->srams__inst->AXI4RAM_rst_i1_mem_7,
       dut.mem__inst->srams__inst->AXI4RAM_rst_i1_mem_8,
   };
+  pyc::cpp::pycSyncMemNM<9, 8, 512, 1, 1, true> *ms[8] = {
+      dut.mmio_mem__inst->srams__inst->AXI4RAM_1_rst_i1_mem_1,
+      dut.mmio_mem__inst->srams__inst->AXI4RAM_1_rst_i1_mem_2,
+      dut.mmio_mem__inst->srams__inst->AXI4RAM_1_rst_i1_mem_3,
+      dut.mmio_mem__inst->srams__inst->AXI4RAM_1_rst_i1_mem_4,
+      dut.mmio_mem__inst->srams__inst->AXI4RAM_1_rst_i1_mem_5,
+      dut.mmio_mem__inst->srams__inst->AXI4RAM_1_rst_i1_mem_6,
+      dut.mmio_mem__inst->srams__inst->AXI4RAM_1_rst_i1_mem_7,
+      dut.mmio_mem__inst->srams__inst->AXI4RAM_1_rst_i1_mem_8,
+  };
   for (int i = 0; i < 8; ++i) {
-    if (!ls[i]) { std::fprintf(stderr, "null memory lane %d\n", i + 1); return 2; }
+    if (!ls[i] || !ms[i]) { std::fprintf(stderr, "null memory lane %d\n", i + 1); return 2; }
     g_lanes[i] = ls[i];
+    g_mmio[i] = ms[i];
   }
   for (size_t i = 0; i < bytes.size(); ++i) poke8(i, bytes[i]);
-  // The bench linker puts the halt loops in non-ALLOC sections, so a flat
-  // objcopy image omits them; install a self-jump at both halt addresses.
-  const unsigned kSelfJump = 0x0000006Fu;  // j .
-  for (unsigned long long halt : {kHaltOk, kHaltFail})
-    for (int i = 0; i < 4; ++i) poke8(halt - kBase + i, (kSelfJump >> (8 * i)) & 0xffu);
+  install_verdict_stub(kHaltOk, 1);
+  install_verdict_stub(kHaltFail, 2);
 
-  auto cycle = [&] {
+  auto posedge = [&] {
     dut.eval();
     dut.clock = pyc::cpp::Wire<1>(1);
     dut.pyc_clk = pyc::cpp::Wire<1>(1);
     dut.tick_sample();
     dut.tick_commit();
     dut.eval();
+  };
+  auto negedge = [&] {
     dut.clock = pyc::cpp::Wire<1>(0);
     dut.pyc_clk = pyc::cpp::Wire<1>(0);
     dut.tick_sample();
@@ -149,71 +130,30 @@ int main(int argc, char **argv) {
   dut.pyc_clk = pyc::cpp::Wire<1>(0);
   dut.reset = pyc::cpp::Wire<1>(1);
   dut.pyc_rst = pyc::cpp::Wire<1>(1);
-  for (int i = 0; i < 16; ++i) cycle();
+  for (int i = 0; i < 16; ++i) { posedge(); negedge(); }
   dut.reset = pyc::cpp::Wire<1>(0);
   dut.pyc_rst = pyc::cpp::Wire<1>(0);
 
-  pyc::cpp::ProbeRegistry probes;
-  dut.pyc_register_probes(probes, "top");
-  const pyc::cpp::ProbeRegistry::Entry *retire = nullptr;
-  const pyc::cpp::ProbeRegistry::Entry *pc = nullptr;
-  for (auto kind : {pyc::cpp::ProbeKind::Wire, pyc::cpp::ProbeKind::Reg})
-    for (auto *e : probes.findByKind(kind)) {
-      const std::string &path = e->path;
-      if (!retire && path.find("csr:ioretire") != std::string::npos) retire = e;
-      if (!pc && path.find("csr:iopc") != std::string::npos) pc = e;
-    }
-  if (!retire || !pc) {
-    std::fprintf(stderr, "missing retire/pc probes\n");
-    return 2;
-  }
-
-  int exit_code = -1;
-  bool htif_done = false;
-  long retires = 0;
-  long stop_cycle = -1;
-  const char *verdict = "timeout";
-  bool pass = false;
-
   const auto t0 = std::chrono::steady_clock::now();
-  for (long c = 0; c < max_cycles; ++c) {
-    cycle();
-    if ((read64(kResults) & 0xffffffffull) == kResultsMagic) {
-      stop_cycle = c;
-      verdict = "results_magic";
-      pass = true;
-      break;
-    }
-    if (htif_enabled && service_htif(exit_code, htif_done) && htif_done) {
-      stop_cycle = c;
-      verdict = "htif_exit";
-      pass = exit_code == 0;
-      break;
-    }
-    if (retire->readU64()) {
-      ++retires;
-      unsigned long long p = pc->readU64();
-      if (p == kHaltOk) { stop_cycle = c; verdict = "halt_ok"; pass = true; break; }
-      if (p == kHaltFail) { stop_cycle = c; verdict = "halt_fail"; pass = false; break; }
-    }
+  long cycles = 0;
+  int verdict_word = 0;
+  for (; cycles < max_cycles; ++cycles) {
+    posedge();
+    unsigned long long voff = kVerdictOff;
+    unsigned w = 0;
+    for (int i = 3; i >= 0; --i)
+      w = (w << 8) | static_cast<unsigned char>(g_mmio[7 - ((voff + i) & 7u)]->peekEntry((voff + i) >> 3));
+    verdict_word = static_cast<int>(w);
+    if (verdict_word == 1 || verdict_word == 2) break;
+    negedge();
   }
   const auto t1 = std::chrono::steady_clock::now();
   const double seconds = std::chrono::duration<double>(t1 - t0).count();
-  const long cycles = stop_cycle >= 0 ? stop_cycle + 1 : max_cycles;
+  const bool pass = verdict_word == 1;
+  const char *verdict = verdict_word == 1 ? "halt_ok" : verdict_word == 2 ? "halt_fail" : "timeout";
 
-  unsigned long long results[8] = {};
-  for (int i = 0; i < 8; ++i) results[i] = read64(kResults + 4 * i) & 0xffffffffull;
-  const bool globals_ok = results[0] == kResultsMagic && results[2] == 5u &&
-                          results[3] == 1u && results[4] == 'A' && results[5] == 'B';
-  if (std::strcmp(verdict, "results_magic") == 0 && !globals_ok) pass = false;
-
-  std::printf("image %zu bytes, retired=%ld cycles=%ld verdict=%s exit_code=%d\n",
-              bytes.size(), retires, cycles, verdict, exit_code);
-  if (results[0] == kResultsMagic)
-    std::printf("results: magic=%08x runs=%u Int_Glob=%d Bool=%d Ch1=%c Ch2=%c globals=%s\n",
-                (unsigned)results[0], (unsigned)results[1], (int)results[2],
-                (int)results[3], (char)results[4], (char)results[5],
-                globals_ok ? "PASS" : "FAIL");
+  std::printf("image %zu bytes, cycles=%ld verdict=%s sentinel=%d\n", bytes.size(), cycles,
+              verdict, verdict_word);
   std::printf("AUTO_PERF_RESULT {\"case\":\"%s\",\"backend\":\"cpp\",\"status\":\"%s\","
               "\"cycles\":%ld,\"seconds\":%.3f,\"cycles_per_s\":%.1f,\"verdict\":\"%s\"}\n",
               case_name, pass ? "pass" : "fail", cycles, seconds,

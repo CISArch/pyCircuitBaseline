@@ -21,11 +21,17 @@ pyc textual MLIR → pyc-opt 检查 → pycc → C++ / Verilog
 
 - `bench`：`--stub-extmodules` 把 SimDTM/EICG/plusarg 全部桩化为常量
   （fir2pyc 会把 clock 输出直通到 clock 输入，门控保持常开）。BootROM 在
-  0x10040 是 wfi 等待路径（正常由 DTM 置 PC），因此用
-  `--rewrite-literal` 把 reset vector 重定向到 0x80000000，镜像可直接从
-  AXI4RAM 启动。配套 direct-load 驱动：`tools/driver_bench.cpp`。
-- `dtm`：SimDTM 保留为 `pyc.ext_module`（输出注册化），由 C++/DPI 侧提供
-  `SimDTM` 实现；reset vector 保持 0x10040，PC 由 fesvr 经 DMI 设置。
+  0x10040 是 wfi 等待路径（正常由 DTM 置 PC），因此把 reset vector 重定向到
+  0x80000000（在已验证的 `.fir` 副本上替换，fir2pyc 的
+  `--rewrite-literal` 无法词法化带 `@[source]` 注解的行）。镜像可直接从
+  AXI4RAM 启动。配套 direct-load 驱动：`tools/driver_bench.cpp`；判停在两个
+  halt 地址上安装一段桩，向**非缓存 MMIO**（0x60000100）写 sentinel 1/2，
+  C++ 与 Verilator 读同一个字、在同一个 posedge 判停。
+- `dtm`：SimDTM 保留为 `pyc.ext_module`（输出注册化），由 `tools/simdtm_dmi.cpp`
+  用 fesvr 的 `dtm_t` 实现；reset vector 保持 0x10040，PC 由 fesvr 经 DMI 设置。
+  驱动 `tools/driver_dtm.cpp` 走纯 DMI 装载（preload 传 `{nullptr,nullptr}`），
+  入口 `flows/scripts/run_rocket_dtm_dhrystone.sh`（需 `PYC_FESVR_INC` 与
+  `PYC_FESVR_LIBDIR`）。
 
 `designs/rocket_hand/` 是从 pyCircuit 分离出来的手写实现（单周期
 RV64IMA+Zicsr），保留作对照与既有 `flows/scripts/*.sh` 入口。
@@ -50,7 +56,18 @@ export FIRTOOL=/path/to/firtool-1.62.0/bin/firtool
 
 flows/scripts/build_rocket.sh --variant bench
 flows/scripts/build_rocket.sh --variant dtm
+
+# 五条 RV64 bench：C++ 与 Verilator 都由存储器 sentinel 判停
+flows/scripts/run_rocket_bench_case.sh --bench median
+
+# Dhrystone 走 dtm/DMI 路径（结果块与 mcycle/minstret 经 HTIF 收尾）
+PYC_FESVR_INC=<riscv-local/include> PYC_FESVR_LIBDIR=<dir with libfesvr.a> \
+  flows/scripts/run_rocket_dtm_dhrystone.sh <dhrystone.elf>
 ```
+
+Verilator 侧用 `--public-flat-rw` 的层次名直接读写存储器，不加设计端口：
+`TestHarness__DOT__AXI4RAM_rst_i1_mem_{1..8}__DOT__mem`（数据 RAM）与
+`TestHarness__DOT__AXI4RAM_1_rst_i1_mem_{1..8}__DOT__mem`（MMIO）。
 
 `ROCKETCHIP_DIR` 可指向已存在的 rocket-chip checkout 以跳过 clone
 （默认 `third_party/rocketchip/.work/rocket-chip`）。

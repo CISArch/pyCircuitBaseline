@@ -8,7 +8,21 @@ set +e
 
 model_dir="${1:?usage: build_rocket_driver.sh <model-cpp-dir> <output-binary>}"
 out_bin="${2:?usage: build_rocket_driver.sh <model-cpp-dir> <output-binary>}"
-src="${PYC_ROOT_DIR}/designs/rocket/tools/driver_bench.cpp"
+mode="${3:-bench}"
+case "${mode}" in
+  bench) src="${PYC_ROOT_DIR}/designs/rocket/tools/driver_bench.cpp"; extra_src="";;
+  dtm)   src="${PYC_ROOT_DIR}/designs/rocket/tools/driver_dtm.cpp"
+         extra_src="${PYC_ROOT_DIR}/designs/rocket/tools/simdtm_dmi.cpp";;
+  *) pyc_die "unknown driver mode: ${mode} (bench|dtm)";;
+esac
+extra_flags=""
+link_flags=""
+if [[ "${mode}" == "dtm" ]]; then
+  : "${PYC_FESVR_INC:?set PYC_FESVR_INC to the dir containing fesvr/dtm.h}"
+  : "${PYC_FESVR_LIBDIR:?set PYC_FESVR_LIBDIR to the dir containing libfesvr.a}"
+  extra_flags="-I${PYC_FESVR_INC}"
+  link_flags="-L${PYC_FESVR_LIBDIR} -lfesvr"
+fi
 jobs="${PYC_OPT_BUILD_JOBS:-${PYC_SIM_JOBS:-8}}"
 cxx_opt="${PYC_OPT_CXX_OPT:--O2}"
 
@@ -25,23 +39,26 @@ done
 
 obj_dir="$(dirname -- "${out_bin}")/obj"
 if [[ -x "${out_bin}" && -z "$(find "${model_dir}" -maxdepth 1 -name '*.cpp' -newer "${out_bin}" -print -quit)" && "${src}" -ot "${out_bin}" ]]; then
-  exit 0
+  [[ -z "${extra_src}" || "${extra_src}" -ot "${out_bin}" ]] && exit 0
 fi
 
 mkdir -p "${obj_dir}"
 compile_one() {
   local f="$1"
-  g++ -std=c++20 ${cxx_opt} -I"${tc_include}" -I"${model_dir}" -c "${f}" -o "${obj_dir}/$(basename -- "${f}").o" \
+  g++ -std=c++20 ${cxx_opt} -I"${tc_include}" -I"${model_dir}" ${extra_flags} -c "${f}" -o "${obj_dir}/$(basename -- "${f}").o" \
     2> "${obj_dir}/$(basename -- "${f}").log" || { echo "FAIL ${f}" >&2; tail -n 5 "${obj_dir}/$(basename -- "${f}").log" >&2; }
 }
 export -f compile_one
-export tc_include model_dir obj_dir cxx_opt
+export tc_include model_dir obj_dir cxx_opt extra_flags
 
 find "${model_dir}" -maxdepth 1 -name '*.cpp' -print0 | xargs -0 -P "${jobs}" -n 1 bash -c 'compile_one "$1"' _
 compile_one "${src}"
-want=$(( $(find "${model_dir}" -maxdepth 1 -name '*.cpp' | wc -l) + 1 ))
+[[ -z "${extra_src}" ]] || compile_one "${extra_src}"
+extra_n=0
+[[ -z "${extra_src}" ]] || extra_n=1
+want=$(( $(find "${model_dir}" -maxdepth 1 -name '*.cpp' | wc -l) + 1 + extra_n ))
 got=$(ls "${obj_dir}"/*.o 2>/dev/null | wc -l)
 [[ "${want}" -eq "${got}" ]] || pyc_die "model compile failed (${got}/${want} objects, see ${obj_dir}/*.log)"
 
-g++ -std=c++20 ${cxx_opt} "${obj_dir}"/*.o -L"$(dirname "${rt_lib}")" -lpyc4_runtime -lpthread -o "${out_bin}" \
+g++ -std=c++20 ${cxx_opt} "${obj_dir}"/*.o -L"$(dirname "${rt_lib}")" -lpyc4_runtime ${link_flags} -lpthread -o "${out_bin}" \
   || pyc_die "driver link failed"

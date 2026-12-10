@@ -132,17 +132,29 @@ if [[ "${cpp_rc}" -eq 0 ]]; then
 fi
 
 
-# Verilator backend: the generated bench model exposes only clock/reset/
-# pyc_clk/pyc_rst/iosuccess, and iosuccess is a constant with SimDTM stubbed,
-# so the flat Verilog has no halt/PC or exit observation port yet.
+# Verilator backend: memory is preloaded/read through --public-flat-rw XMR
+# names, and the verdict sentinel is the same uncached MMIO word as the C++ side.
 vl_rc=0
-vl_top="${out}/model/rocket/bench/model/device/verilog/TestHarness.v"
-if [[ ! -f "${vl_top}" ]]; then
-  pyc_warn "generated Verilog not found (${vl_top})"
+tc_root="${PYC_TOOLCHAIN_ROOT:-$(pyc_toolchain_root 2>/dev/null || true)}"
+vl_dir="${out}/model/rocket/bench/model/device/verilog"
+vl_exe="${out}/verilator/rocket_bench_vl"
+if [[ ! -f "${vl_dir}/TestHarness.v" ]]; then
+  pyc_warn "generated Verilog not found (${vl_dir}/TestHarness.v)"
   vl_rc=1
+else
+  mkdir -p "${out}/verilator"
+  if [[ ! -x "${vl_exe}" || "${vl_dir}/TestHarness.v" -nt "${vl_exe}" ]]; then
+    verilator_bin="${VERILATOR:-verilator}"
+    ( cd "${vl_dir}" && "${verilator_bin}" --cc --exe --build --public-flat-rw \
+        -Wno-fatal -O1 -j "${jobs}" --Mdir "${out}/verilator" --top-module TestHarness \
+        -I"${tc_root}/include/verilog" *.v \
+        "${repo_root}/designs/rocket/tools/tb_rocket_bench.cpp" \
+        -CFLAGS "-O2 -std=c++17" -o rocket_bench_vl ) || vl_rc=1
+  fi
 fi
-pyc_warn "Verilator backend unavailable: the generated bench model has no halt/PC port"
-vl_rc=1
+if [[ "${vl_rc}" -eq 0 ]]; then
+  "${vl_exe}" "${img}" "${max_cycles}" "${bench}" || vl_rc=$?
+fi
 
 
 if [[ "${cpp_rc}" -ne 0 || "${vl_rc}" -ne 0 ]]; then
