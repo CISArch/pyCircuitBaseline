@@ -4,6 +4,7 @@
 
 #include "cv32e40p.hpp"
 #include "ibex_harness.hpp"
+#include "tick_compat.hpp"
 
 namespace {
 

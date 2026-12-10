@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "name": "rocketchip",
+  "top": "TestHarness",
+  "language": "pyc",
+  "source": {
+    "kind": "chisel-firrtl",
+    "repo": "https://github.com/CISArch/rocketchip.git",
+    "submodule": "third_party/rocketchip",
+    "branch": "main",
+    "upstream": "chipsalliance/rocket-chip@052ab7b5bfc43d21022399bdb3561874286a3eaa",
+    "upstreamConfig": "freechips.rocketchip.system.DefaultConfig",
+    "upstreamTop": "freechips.rocketchip.system.TestHarness",
+    "generateCommand": "make fir",
+    "produceFir": "build/rocket.fir"
+  },
+  "expected": {
+    "firrtlVersion": "3.3.0",
+    "firPath": "build/rocket.fir",
+    "firSha256": "b5b2d03f7f9760e68d42675596db1324fd690d803d2d97acd0deca757c1e21ec",
+    "firBytes": 31264558,
+    "modules": 555,
+    "extmodules": {
+      "SimDTM": 1,
+      "EICG_wrapper": 1,
+      "plusarg_reader": 71
+    }
+  },
+  "fir2pyc": {
+    "module": "src.fir2pyc.cli",
+    "subcommand": "emit",
+    "firtoolVersion": "1.62.0",
+    "circtVersion": "1.62.0",
+    "firtoolEnv": "FIRTOOL",
+    "note": "firtool 仅用于 emit 内部把 .fir 转 FIRRTL 方言 MLIR；上游 elaborate 不经过 firtool。",
+    "commonParams": {
+      "--top": "TestHarness",
+      "--mem-reg-bank-cap": 64
+    },
+    "variants": {
+      "bench": {
+        "description": "跑基准/直通内存的变体：DTM 不需要，SimDTM 以常量桩取代，顶层不含调试端口。",
+        "params": {
+          "--stub-extmodules": true,
+          "--keep-extmodules": [
+            "EICG_wrapper"
+          ],
+          "--ext-registered": []
+        }
+      },
+      "dtm": {
+        "description": "带调试的变体：SimDTM 保留为 pyc.ext_module（输出注册化，无同拍回环），由 C++/DPI 侧提供实现。",
+        "params": {
+          "--stub-extmodules": true,
+          "--keep-extmodules": [
+            "SimDTM",
+            "EICG_wrapper"
+          ],
+          "--ext-registered": [
+            "SimDTM"
+          ]
+        }
+      }
+    }
+  },
+  "ext": [
+    {
+      "module": "SimDTM",
+      "count": 1,
+      "disposition": "keep",
+      "variants": [
+        "dtm"
+      ],
+      "registered": true,
+      "reason": "调试传输模块，由仿真侧 DPI 实现；bench 变体下不需要，桩化为常量。"
+    },
+    {
+      "module": "EICG_wrapper",
+      "count": 1,
+      "disposition": "keep",
+      "variants": [
+        "bench",
+        "dtm"
+      ],
+      "registered": false,
+      "reason": "时钟门控单元（integrated clock gating）：必须保留为 ext_module，桩化会切断时钟。"
+    },
+    {
+      "module": "plusarg_reader",
+      "count": 71,
+      "disposition": "stub",
+      "variants": [
+        "bench",
+        "dtm"
+      ],
+      "registered": false,
+      "reason": "仿真 plusarg 常量读取器；基准运行不需要 plusarg，全部桩化为常量。"
+    }
+  ],
+  "status": {
+    "phase": "P2",
+    "implemented": false,
+    "note": "本阶段只有 README + spec；生成器（build_rocket.sh / bench 变体）属于 P3。当前构建走 designs/rocket_hand。"
+  }
+}

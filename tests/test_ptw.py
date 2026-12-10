@@ -1,9 +1,9 @@
-# tests for designs/rocket/ptw.py (bare-metal idle PTW)
+# tests for designs/rocket_hand/ptw.py (bare-metal idle PTW)
 # Cases: requestor resp_valid stays 0 / mem port never issues / CSR-state forwarding
 # to both requestors / perf counters 0 / req.ready accepted.
 from pycircuit import Circuit, module, testbench, Tb, u
 
-from rocket.ptw import ptw
+from rocket_hand.ptw import ptw
 
 
 @module

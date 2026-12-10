@@ -1,5 +1,5 @@
 // tile 冒烟驱动（lead）：直 poke dmem 阵列装载 smoke1 → 跑核 → 读提交流 + 判定字。
-// 访问路径：dut.u_tile->u_dcache->u_dmem->array（pycByteMem<25,64,32Mi>，pokeByte/peekByte）。
+// 访问路径：dut.u_tile->u_dcache->u_dmem->array（pycAsyncMemNM<25,64,32Mi>，pokeByte/peekByte）。
 #include <chrono>
 #include <cstdint>
 #include <cstdio>

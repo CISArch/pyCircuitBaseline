@@ -12,7 +12,7 @@ if _dsg not in sys.path:
     sys.path.insert(0, _dsg)
 
 from pycircuit import Circuit, module, testbench, Tb, u
-from rocket.muldiv import muldiv, pipelined_multiplier
+from rocket_hand.muldiv import muldiv, pipelined_multiplier
 
 M64 = (1 << 64) - 1
 M32 = (1 << 32) - 1

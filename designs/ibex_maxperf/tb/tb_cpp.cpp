@@ -3,6 +3,7 @@
 #include <cpp/pyc_bits.hpp>
 
 #include "ibex_harness.hpp"
+#include "tick_compat.hpp"
 #include "ibex_maxperf.hpp"
 
 namespace {

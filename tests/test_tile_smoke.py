@@ -11,7 +11,7 @@ from pycircuit import Circuit, module, testbench, Tb, u
 _ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_ROOT / "designs"))
 
-from rocket.tile import rocket_tile  # noqa: E402
+from rocket_hand.tile import rocket_tile  # noqa: E402
 
 IMG = (_ROOT / "workload" / "programs" / "smoke1.img").read_bytes()
 IMG += b"\x00" * ((-len(IMG)) % 8)

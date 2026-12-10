@@ -26,7 +26,7 @@ case "${core}" in
 esac
 
 core_dir="${repo_root}/designs/${core}"
-dhry_dir="${repo_root}/designs/rocket/programs/dhrystone32"
+dhry_dir="${repo_root}/designs/rocket_hand/programs/dhrystone32"
 memh="${dhry_dir}/dhrystone32.memh"
 bin="${dhry_dir}/dhrystone32.bin"
 gcc="${RISCV_GCC:-riscv64-unknown-elf-gcc}"
@@ -78,7 +78,7 @@ harness_inc="${repo_root}/designs/ibex_small/tb"
 exe="${out_root}/driver_dhry32"
 g++ -std=c++17 -O1 -I "${tc_include}" -I "${model_inc}" -I "${harness_inc}" \
   -include "${model_hpp}" \
-  "${repo_root}/designs/rocket/tools/driver_dhry32.cpp" "${model_cpp}" \
+  "${repo_root}/designs/rocket_hand/tools/driver_dhry32.cpp" "${model_cpp}" \
   "${rt_lib}" -lpthread -DMODEL_CLASS="pyc::gen::${core}" \
   -o "${exe}"
 

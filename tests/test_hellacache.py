@@ -1,10 +1,10 @@
-# tests for designs/rocket/hellacache.py (HellaCacheArbiter port)
+# tests for designs/rocket_hand/hellacache.py (HellaCacheArbiter port)
 # Cases: ptw granted while core idle / core fixed priority under contention / s1_data +
 # s1_kill routing via s1_id / s2_nack + s2_kill routing via s2_id / resp tag routing
 # (LSB of mem tag = requestor id) / resp broadcast + tag shift-out / 7-bit tag truncation.
 from pycircuit import Circuit, module, testbench, Tb, u
 
-from rocket.hellacache import hellacache
+from rocket_hand.hellacache import hellacache
 
 
 @module

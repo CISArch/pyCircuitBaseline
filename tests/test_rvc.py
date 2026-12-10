@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pycircuit import Circuit, module, testbench, Tb, u
 
-from rocket.rvc import rvc_expander
+from rocket_hand.rvc import rvc_expander
 
 # (输入（16b 半字置于低 16 位；passthrough 用全 32b), 期望 32b, rd, rs1, rs2, rvc, 说明)
 CASES = [
