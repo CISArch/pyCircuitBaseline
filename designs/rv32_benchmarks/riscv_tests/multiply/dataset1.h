@@ -1,5 +1,7 @@
 
+#ifndef DATA_SIZE
 #define DATA_SIZE 16384 
+#endif
 
 int input_data1[DATA_SIZE] = 
 {

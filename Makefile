@@ -15,7 +15,7 @@ PYC_COMPILER_ROOT ?=
 PYC_IBEX_PROGRAM ?= rv32i_smoke
 PWD := $(shell pwd)
 
-.PHONY: all check test test-contract run tools-help clean venv-test
+.PHONY: all check test test-contract run boom-dhry tools-help clean venv-test
 
 all: check
 
@@ -63,6 +63,11 @@ run:
 	@test -n "$(PYC_COMPILER_ROOT)$(PYCC)" || { echo "set PYC_COMPILER_ROOT or PYCC"; exit 1; }
 	PYC_COMPILER_ROOT=$(PYC_COMPILER_ROOT) PYCC=$(PYCC) PYC_IBEX_PROGRAM=$(PYC_IBEX_PROGRAM) \
 		bash flows/scripts/run_ibex_small.sh
+
+# BOOM（fir2pyc 导入的 MediumBoomTrim）Dhrystone 一条龙：fir→MLIR→C++→g++→run
+# 工具链需 PYCC / FIR2PYC_ROOT，见 docs/baselines/boom.md
+boom-dhry:
+	bash flows/scripts/run_boom_dhry.sh
 
 tools-help:
 	@for t in flows/tools/*.py; do printf '%-50s ' "$$t"; $(PY) "$$t" --help 2>&1 | head -1; done

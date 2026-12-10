@@ -12,6 +12,7 @@ pyCircuit **测试基线库**——基于 pyCircuit DSL 的 RISC-V CPU 核基线
 | ibex_maxperf | 3-stage + WB / RV32IMC\_Zicsr | Ibex maxperf 配置 |
 | cv32e40p | 4-stage + OBI / RV32IMC\_Zicsr | OpenHW CV32E40P 配置 |
 | rocketchip | 单周期 / RV64IMA+Zicsr | von Neumann 真内存核；riscv-tests 合规 85 PASS / 1 skip |
+| boom | imported (fir2pyc) / RV64 | imported BOOM (MediumBoomTrim) via fir2pyc / RV64 / Dhrystone tohost |
 
 每个 core 目录（`designs/<core>/`）包含：pyCircuit 设计（`build()`
 入口）、手写/官方参考、tb、programs 与该核的对拍/性能工具。
@@ -26,6 +27,7 @@ pyCircuitBaseline/
 │   ├── cv32e40p/               # 4-stage + OBI RV32IMC_Zicsr
 │   ├── rv32_benchmarks/        # RV32IMC 自校验基准镜像（CoreMark/mm/multiply/qsort/median）
 │   ├── rocket/                 # rocketchip：单周期 RV64IMA+Zicsr（riscv-tests 85/86）
+│   └── boom/                   # imported BOOM（fir2pyc 导入，Dhrystone tohost）
 ├── flows/
 │   ├── scripts/run_*.sh        # 各 core 的生成/编译/对拍/性能入口
 │   └── tools/                  # verify_* 对拍器 + summarize_* 性能汇总器
@@ -82,6 +84,17 @@ RISCV_TESTS_DIR=/path/to/riscv-tests RISCV_GCC=riscv64-unknown-elf-gcc \
 
 # Dhrystone 基准（构建镜像 + 运行 + 全局变量判定）
 flows/scripts/run_soc_vn_dhrystone.sh
+
+# 双后端 Dhrystone case（同一镜像先 C++ 后 Verilator，输出 AUTO_PERF_RESULT）
+flows/scripts/run_soc_vn_case.sh
+```
+
+### boom 入口
+
+```bash
+# imported BOOM（fir2pyc 导入）：fir→MLIR→C++→g++→Dhrystone（tohost 判定）
+# 工具链环境（PYCC / FIR2PYC_ROOT / STATE_LOOP_FLAG）见 docs/baselines/boom.md
+flows/scripts/run_boom_dhry.sh
 ```
 
 ### RV32 基准（双后端）
@@ -92,17 +105,34 @@ bash designs/rv32_benchmarks/build_bench.sh --bench all
 
 # 同一镜像依次跑 generated C++ 与 Verilator，输出 AUTO_PERF_RESULT
 flows/scripts/run_rv32_bench_case.sh --core ibex_small --bench coremark
+
+# 跑 RV32 核必须显式指定 PYC_OPT_CORE（无默认；可选 ibex_small|ibex_maxperf|cv32e40p）；
+# monitor 提测时以任务参数 PYC_OPT_CORE=cv32e40p 传入
+PYC_OPT_CORE=cv32e40p flows/scripts/run_rv32_bench_case.sh --bench coremark
 ```
 
 镜像仅在自身校验通过时向 0x404 写 42 并 `ebreak`；校验失败写 -1，
 testbench 返回非零，case 以 `status: fail` 结束。
+
+### Rocket SoC 基准（双后端）
+
+```bash
+# 五条基准移植为 RV64（soc_vn 64KiB RAM 布局），与 Dhrystone 共享 soc_vn 模型；
+# 不带 PYC_OPT_CORE 时默认走此路径（六条 case 同 DUT）
+flows/scripts/run_bench_case.sh --bench coremark
+PYC_OPT_CORE=cv32e40p flows/scripts/run_bench_case.sh --bench coremark  # 显式指定时派发到 RV32 核
+```
+
+基准自检经 `main` 返回值（0 = 通过）由 start.S 编码到两个固定 halt 地址
+（0x80007F00 = pass / 0x80007E00 = fail），runner 轮询 commit PC 判定；
+镜像预算 text ≤ 0x7D00、data+bss ≤ 0x6E00，由 link.ld 断言守卫。
 
 ## 入口与文档
 
 - **Makefile**：`check` / `test` / `run` / `test-contract` 等入口。
 - **AGENTS.md**：库内开发规范（gate-first，语义改动落在 MLIR verifier/pass）。
 - **docs/baselines/**：`overview.md`、各 core 报告（`ibex-small.md`、
-  `ibex-maxperf.md`、`cv32e40p.md`、`rocketchip.md`）、`c-model-profile.md`。
+  `ibex-maxperf.md`、`cv32e40p.md`、`rocketchip.md`、`boom.md`）、`c-model-profile.md`。
 
 ## License
 

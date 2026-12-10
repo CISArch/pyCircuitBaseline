@@ -3,12 +3,12 @@
 #        dbg_wstrb, dbg_raddr)
 # named outputs：fetch_resp_valid / fetch_resp_pc(40) / fetch_resp_data(32) / dbg_rdata
 # 语义（契约 v2）：被动响应器——每个 fetch_req 恰一次 fetch_resp（带 pc 回传）。内部
-#   mem_model 作 imem 阵列（byte_mem async read：rdata=mem[raddr..raddr+7] 小端装配，
+#   mem_model 作 imem 阵列（async_mem async read：rdata=mem[raddr..raddr+7] 小端装配，
 #   低 32b 即 pc 处指令字）；req 2 项 FIFO 缓冲（队头发射，mem 无反压，1 拍响应）；
 #   dbg_* 透传（rst 期 dbg 写口装载镜像、dbg_raddr 组合回读 tohost）。
 # 行为权威：docs/contracts/chisel-src/Frontend.scala（功能子集）。
 # SCOPE-CUT: 与 ARCHITECTURE.md —— 无 BTB/BHT/icache 精化（phase-2）；fetch_resp_data =
-#   mem[pc..pc+3]（byte_mem 小端装配低 32b）；pc 高位（>24b，imem 1MiB）截断。
+#   mem[pc..pc+3]（async_mem 小端装配低 32b）；pc 高位（>24b，imem 1MiB）截断。
 # 实现注意（JIT 实测，与 ibuf 同款）：i1 参数 &u(1,1) 升格 wire；i32..i64 参数 +u(W,0)；
 #   reset 类型不可比较（running 寄存器 idioms，memarray 同款）；IfExp 分支不放 tuple。
 from __future__ import annotations
@@ -48,7 +48,7 @@ def frontend(m: Circuit, clk, rst, fetch_req_valid, fetch_req_pc, dbg_mode, dbg_
     rv = m.out("rv", clk=clk, rst=rst, width=1, init=Z0)
     rdw = m.out("rdw", clk=clk, rst=rst, width=32, init=u(32, 0))
 
-    # ---- mem 请求（队头发射；byte_mem 1 拍同步写 + async comb 读）----
+    # ---- mem 请求（队头发射；async_mem 1 拍同步写 + async comb 读）----
     mem_req_fire = f0v & nr                  # 复位期不发射（mem_model 内部也门控）
     mem_addr = f0pc[0:24]                    # imem 1MiB 字节地址
     h_mem = m.instance(mem_model, name="u_imem", clk=clk, rst=rst,

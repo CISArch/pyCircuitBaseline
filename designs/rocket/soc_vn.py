@@ -31,9 +31,9 @@ def soc_vn(m: Circuit, clk, rst, dbg_mode, dbg_ld_valid, dbg_ld_addr, dbg_ld_dat
     pc = m.out("pc", clk=clk, rst=rst, width=40, init=u(40, 0))
     pc_off = pc[0:15]
 
-    # ---- imem: byte_mem instance 1 (CPU fetches via async read at pc) ----
+    # ---- imem: async_mem instance 1 (CPU fetches via async read at pc) ----
     imem_wsel = dbg_ld_valid & (dbg_ld_addr[15:16] == ZERO)
-    imem = m.byte_mem(clk, raddr=pc_off, wvalid=imem_wsel,
+    imem = m.async_mem(clk, raddr=pc_off, wvalid=imem_wsel,
                       waddr=dbg_ld_addr[0:15], wdata=dbg_ld_data,
                       wstrb=dbg_ld_strb, depth=32768, name="soc_imem")
     insn = imem[0:32]
@@ -108,7 +108,7 @@ def soc_vn(m: Circuit, clk, rst, dbg_mode, dbg_ld_valid, dbg_ld_addr, dbg_ld_dat
     st_addr = (v1 + imm_s_v) if is_store else v1
     amo_first = is_amo & run & (amo_pend == ZERO)
 
-    # ---- store strobe: size mask only; byte_mem strb is relative to waddr ----
+    # ---- store strobe: size mask only; async_mem strb is relative to waddr ----
     strb_b = u(8, 0x01)
     strb_b = u(8, 0x03) if f3_1 else strb_b
     strb_b = u(8, 0x0F) if f3_2 else strb_b
@@ -117,7 +117,7 @@ def soc_vn(m: Circuit, clk, rst, dbg_mode, dbg_ld_valid, dbg_ld_addr, dbg_ld_dat
 
     st_off = st_addr[0:15]
     st_waddr = st_off + u(16, 8)
-    # ---- dmem: byte_mem instance 2 (data+stack; base +8 skips broken word 0) ----
+    # ---- dmem: async_mem instance 2 (data+stack; base +8 skips broken word 0) ----
     dbg_w0 = (cat(u(4, 0), dbg_dmem_sel) << u(16, 3)) + u(16, 8)
     dbg_dload = dbg_ld_valid & (dbg_ld_addr[15:16] == ONE)
     dmem_wvalid = is_st | (amo_pend & run) | dbg_dload
@@ -127,14 +127,14 @@ def soc_vn(m: Circuit, clk, rst, dbg_mode, dbg_ld_valid, dbg_ld_addr, dbg_ld_dat
     dmem_wdata = dbg_ld_data
     dmem_wdata = v2 if is_st else dmem_wdata
     dmem_wdata = amo_data_r if (amo_pend & run) else dmem_wdata
-    dmem = m.byte_mem(clk, raddr=dmem_raddr, wvalid=dmem_wvalid,
+    dmem = m.async_mem(clk, raddr=dmem_raddr, wvalid=dmem_wvalid,
                       waddr=dmem_waddr, wdata=dmem_wdata,
                       wstrb=dmem_wstrb, depth=33000, name="soc_dmem")
     dmem_rdata = dmem
 
     # ---- A extension: AMO/LR/SC, two-cycle micro-op ----
     # read cycle (amo_pend=0): rd <- old value; latch write info
-    # drain cycle (amo_pend=1): byte_mem write port drains the latch; pc advances
+    # drain cycle (amo_pend=1): async_mem write port drains the latch; pc advances
     old = dmem_rdata
     old_w = sext(old[0:32], width=64) if (is_amo & f3_2) else old
     v2_w = sext(v2[0:32], width=64) if (is_amo & f3_2) else v2
@@ -180,7 +180,7 @@ def soc_vn(m: Circuit, clk, rst, dbg_mode, dbg_ld_valid, dbg_ld_addr, dbg_ld_dat
     is_trap = (is_ecall | is_ebreak) & run
     trap_cause = u(64, 11) if is_ecall else u(64, 3)
 
-    # ---- loads: byte_mem is byte-addressed async, no barrel needed ----
+    # ---- loads: async_mem is byte-addressed async, no barrel needed ----
     ld_val = dmem_rdata
     ld_val = sext(ld_val[0:8], width=64) if (is_load & f3_0) else ld_val
     ld_val = sext(ld_val[0:16], width=64) if (is_load & f3_1) else ld_val

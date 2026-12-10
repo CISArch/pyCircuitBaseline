@@ -1,0 +1,97 @@
+diff --git a/compiler/mlir/lib/Transforms/CombDepGraph.cpp b/compiler/mlir/lib/Transforms/CombDepGraph.cpp
+index 566b167..9f098ea 100644
+--- a/compiler/mlir/lib/Transforms/CombDepGraph.cpp
++++ b/compiler/mlir/lib/Transforms/CombDepGraph.cpp
+@@ -545,7 +545,8 @@ static FailureOr<llvm::BitVector> traceCombBlockArguments(
+     Value value, pyc::CombOp comb,
+     llvm::DenseMap<Value, llvm::BitVector> &memo,
+     llvm::DenseSet<Value> &visiting, ModuleOp module,
+-    CombDepGraphCache &cache) {
++    CombDepGraphCache &cache,
++    llvm::DenseSet<Value> *externals = nullptr) {
+   const unsigned numInputs = static_cast<unsigned>(comb.getNumOperands());
+   if (auto it = memo.find(value); it != memo.end())
+     return it->second;
+@@ -558,6 +559,8 @@ static FailureOr<llvm::BitVector> traceCombBlockArguments(
+     if (argument.getOwner() == &comb.getBody().front() &&
+         argument.getArgNumber() < numInputs)
+       deps.set(static_cast<unsigned>(argument.getArgNumber()));
++    else if (externals)
++      externals->insert(value);
+   } else if (Operation *def = value.getDefiningOp()) {
+     if (def->getBlock() == &comb.getBody().front()) {
+       auto result = dyn_cast<OpResult>(value);
+@@ -588,15 +591,23 @@ static FailureOr<llvm::BitVector> traceCombBlockArguments(
+           visiting.erase(value);
+           return failure();
+         }
++        if (externals) {
++          Value depVal = def->getOperand(dependency.operandIndex);
++          bool insideComb = depVal.getParentRegion() == &comb.getBody();
++          if (!insideComb)
++            externals->insert(depVal);
++        }
+         auto operandDeps = traceCombBlockArguments(
+             def->getOperand(dependency.operandIndex), comb, memo, visiting,
+-            module, cache);
++            module, cache, externals);
+         if (failed(operandDeps)) {
+           visiting.erase(value);
+           return failure();
+         }
+         deps |= *operandDeps;
+       }
++    } else if (externals) {
++      externals->insert(value);
+     }
+   }
+ 
+@@ -689,21 +700,32 @@ LogicalResult FunctionCombDepGraph::construct(CombDepGraphCache &cache) {
+           comb.emitOpError("invalid yield while building CombDepGraph");
+           return failure();
+         }
++        // Wake edges must also cover implicit external SSA captures:
++        // interior ops referencing outer values otherwise produce empty
++        // fanouts and downstream combs never re-evaluate. Edges are
++        // per-result (precise input bits + reachable externals only).
+         llvm::DenseMap<Value, llvm::BitVector> memo;
+         llvm::DenseSet<Value> visiting;
+         for (auto [resultIndex, yielded] :
+              llvm::enumerate(yield.getValues())) {
++          llvm::DenseSet<Value> resultExternals;
+           auto dependencies = traceCombBlockArguments(
+-              yielded, comb, memo, visiting, module, cache);
++              yielded, comb, memo, visiting, module, cache, &resultExternals);
+           if (failed(dependencies))
+             return failure();
++          Value rVal = comb.getResult(resultIndex);
+           for (unsigned inputIndex = 0; inputIndex < dependencies->size();
+                ++inputIndex) {
+             if (!dependencies->test(inputIndex))
+               continue;
+-            addEdge(comb.getInputs()[inputIndex], comb.getResult(resultIndex),
++            addEdge(comb.getInputs()[inputIndex], rVal,
+                     CombDepEdgeKind::CombBoundary, &op, inputIndex);
+           }
++          for (Value extVal : resultExternals) {
++            if (auto nodeIt = lookupNodeId(extVal))
++              addEdge(nodes_[*nodeIt].value, rVal,
++                      CombDepEdgeKind::CombBoundary, &op, 0);
++          }
+         }
+         continue;
+       }
+diff --git a/compiler/mlir/lib/Transforms/StateOptimizePass.cpp b/compiler/mlir/lib/Transforms/StateOptimizePass.cpp
+index 9596390..a5f9bfb 100644
+--- a/compiler/mlir/lib/Transforms/StateOptimizePass.cpp
++++ b/compiler/mlir/lib/Transforms/StateOptimizePass.cpp
+@@ -51,7 +51,8 @@ struct StateOptimizePass
+   void runOnOperation() override {
+     func::FuncOp function = getOperation();
+     runEliminateDeadState(function);
+-    runRetimePipelines(function);
++    // retime disabled (lead): retimed delay-lane D cones need the wake fixes validated first; stock retime previously zero-drove lane D storage
++    // runRetimePipelines(function);
+     // Sinking moves consumer cones onto source.next, into the same
+     // combinational cone as the producers of next. The fusion win (shared
+     // subexpressions, one scheduled comb region) only materializes once CSE

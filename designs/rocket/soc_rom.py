@@ -1,5 +1,5 @@
-# 扁平核真内存版 v3（3 级流水 + byte_mem imem/dmem + 完整 ALU + 分支/jal/jalr + flush）
-# pc → byte_mem(pc) → insn_reg（byte_mem 异步读=当拍指令，无半字选择）
+# 扁平核真内存版 v3（3 级流水 + async_mem imem/dmem + 完整 ALU + 分支/jal/jalr + flush）
+# pc → async_mem(pc) → insn_reg（async_mem 异步读=当拍指令，无半字选择）
 from __future__ import annotations
 
 from pycircuit import Circuit, module, sext, u, zext
@@ -22,7 +22,7 @@ def soc_rom(m: Circuit, dbg_mode,
     X0 = u(64, 0)
     NOP = u(32, 0x00000013)
     is_dbg = dbg_mode == ONE
-    # ============ Stage 1: Fetch（byte_mem 异步取指）============
+    # ============ Stage 1: Fetch（async_mem 异步取指）============
     pc = m.out('pc', clk=clk, rst=rst, width=40, init=u(40, 0))
     insn_reg = m.out('insn_reg', clk=clk, rst=rst, width=32, init=u(32, 0x00000013))
     redir_en = m.out('redir_en', clk=clk, rst=rst, width=1, init=u(1, 0))
@@ -37,7 +37,7 @@ def soc_rom(m: Circuit, dbg_mode,
     iaddr_sel = dbg_i_raddr[0:AW_I] if is_dbg else pc[0:AW_I]
     iwaddr_sel = dbg_i_waddr[0:AW_I]
     iwv_sel = dbg_i_wvalid if is_dbg else ZERO
-    imem = m.byte_mem(clk,
+    imem = m.async_mem(clk,
                       raddr=iaddr_sel,
                       wvalid=iwv_sel,
                       waddr=iwaddr_sel,
@@ -153,7 +153,7 @@ def soc_rom(m: Circuit, dbg_mode,
     wdata = alu
     wdata = dec_imm_u if dec_is_lui else wdata
 
-    # ---- store/load（byte_mem dmem 异步）----
+    # ---- store/load（async_mem dmem 异步）----
     st_addr = v1 + dec_imm_s
     st_wdata = v2
     exec_gate = ~((redir_en == ONE) | cnt_nz) & ONE
@@ -163,7 +163,7 @@ def soc_rom(m: Circuit, dbg_mode,
     dwdata_sel = dbg_d_wdata if is_dbg else st_wdata
     dv_sel = dbg_d_wvalid if is_dbg else (x_valid & dec_is_store & run)
     wstrb_sel = dbg_d_wstrb if is_dbg else (v2[0:8] | ~v2[0:8] & ONE)
-    dmem = m.byte_mem(clk,
+    dmem = m.async_mem(clk,
                       raddr=daddr_sel,
                       wvalid=dv_sel,
                       waddr=dwaddr_sel,

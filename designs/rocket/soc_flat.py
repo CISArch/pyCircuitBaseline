@@ -1,5 +1,5 @@
 # 扁平 RV64IM 核 v2（lead）：核状态（pc/rf/EX 锁存）为本模块寄存器；I/D 存储为 mem_model 子实例
-# （跨实例 kwarg 与 own-comb→子实例 kwarg 均为已验证可发射形态；同模块裸 byte_mem async 读→comb→set 会被发射器丢）。
+# （跨实例 kwarg 与 own-comb→子实例 kwarg 均为已验证可发射形态；同模块裸 async_mem async 读→comb→set 会被发射器丢）。
 # 两级流水：F（pc→imem 读）+ X（锁存→译码/EX→rf 写/访存/重定向）。EX 读已提交 rf，无数据冒险。
 # 范围 phase-flat-1：RV64I + jal/jalr；M 扩展/W 型/CSR 增量后补。
 from __future__ import annotations
@@ -91,8 +91,8 @@ def rocket_soc(m: Circuit, rst_dbg, dbg_mode,
     redirect_d2 = m.out("redirect_d2", clk=clk, rst=rst, width=1, init=u(1, 0))
     fetch_addr.set(pc, when=ONE)
     fetch_valid = (redirect_d1.out() | redirect_d2.out()) == ZERO
-    # REAL imem: byte_mem fetch (image loaded via dbg path)
-    # REAL imem: dbg-muxed byte_mem; fetch at pc (tap) every cycle
+    # REAL imem: async_mem fetch (image loaded via dbg path)
+    # REAL imem: dbg-muxed async_mem; fetch at pc (tap) every cycle
     is_dbg = dbg_mode == ONE
     dbg_ir = dbg_i_raddr[3:AW_I]
     dbg_iw = dbg_i_waddr[3:AW_I]
@@ -250,7 +250,7 @@ def rocket_soc(m: Circuit, rst_dbg, dbg_mode,
     x_ld_fire = x_valid & (is_x_load | is_x_store)
 
     fire_st = x_valid & is_x_store & (dbg_mode == ZERO)
-    # REAL byte_mem: single instance, dbg-mode port mux (statement-level wires for scheduling)
+    # REAL async_mem: single instance, dbg-mode port mux (statement-level wires for scheduling)
     is_dbg = dbg_mode == ONE
     st_addr24 = (x_addr - u(64, MEM_BASE))[3:AW_D]
     dbg_r = dbg_d_raddr[3:24]
@@ -260,7 +260,7 @@ def rocket_soc(m: Circuit, rst_dbg, dbg_mode,
     wv = dbg_d_wvalid if is_dbg else fire_st
     wdata_sel = dbg_d_wdata if is_dbg else st_wdata
     wstrb_sel = dbg_d_wstrb if is_dbg else st_mask
-    dmem = m.byte_mem(clk,
+    dmem = m.async_mem(clk,
                       raddr=daddr_sel,
                       wvalid=wv,
                       waddr=waddr_sel,
