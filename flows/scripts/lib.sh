@@ -196,3 +196,22 @@ pyc_pythonpath() {
 pyc_out_root() {
   echo "${PYC_ROOT_DIR}/.pycircuit_out"
 }
+
+# Build the C++ model for a design directory. Generated designs own their
+# pipeline (see flows/scripts/build_rocket.sh); hand-written designs keep using
+# the pycircuit frontend. Prints the directory holding the model sources.
+pyc_build_model() {
+  local design_dir="$1" out_dir="$2" jobs="${3:-8}" logic_depth="${4:-4096}"
+  local name
+  name="$(basename -- "${design_dir}")"
+  if [[ "${name}" == "rocket" ]]; then
+    "${PYC_ROOT_DIR}/flows/scripts/build_rocket.sh" --variant bench --out-dir "${out_dir}/rocket" || return 1
+    echo "${out_dir}/rocket/bench/model/device/cpp"
+    return 0
+  fi
+  PYTHONPATH="$(pyc_pythonpath)" PYTHONDONTWRITEBYTECODE=1 \
+    python3 -m pycircuit.cli build "${design_dir}/tb/test_soc_vn.py" \
+      --out-dir "${out_dir}" --target cpp --jobs "${jobs}" --logic-depth "${logic_depth}" || return 1
+  echo "${out_dir}/device/cpp"
+}
+
