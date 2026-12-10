@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pycircuit import Circuit, module, testbench, Tb
 
-from designs.rocket.soc_dhry_hier import soc_dhry_hier
+from designs.rocket_hand.soc_dhry_hier import soc_dhry_hier
 
 
 @module

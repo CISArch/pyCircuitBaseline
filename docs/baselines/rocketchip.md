@@ -2,7 +2,7 @@
 
 ## Summary
 
-Single-cycle RV64IMA+Zicsr core (von Neumann, flat program/data space) at `designs/rocket/soc_vn.py`, as a
+Single-cycle RV64IMA+Zicsr core (von Neumann, flat program/data space) at `designs/rocket_hand/soc_vn.py`, as a
 pyCircuit design. Instruction fetch, loads and stores are live memory
 requests against two `async_mem` instances; the debug port loads arbitrary
 flat images before release.
@@ -30,7 +30,7 @@ Still cycle-exact MATCH; P/V ~0.24 (Verilator ~4.2x faster). Build with
 `-DDHRY_RUNS=100000`; the C++ driver's cycle cap must be raised for long
 runs (driver_vn_dhry caps at 3M by default).
 
-Verilator build entry: `designs/rocket/tools/tb_verilator_vn.cpp`
+Verilator build entry: `designs/rocket_hand/tools/tb_verilator_vn.cpp`
 (top-module TestSocVn; same dbg load/run/probe protocol as driver_vn_dhry).
 Requires a pycc whose verilog emit works: upstream pycc aborted in
 `findPrimitivesDir` (self-referencing path assign, CISArch/pyCircuit #99);
@@ -38,7 +38,7 @@ fixed by CISArch/pyCircuit PR #100.
 
 ## 2-stage pipelined variant (`soc_vn_pipe`)
 
-`designs/rocket/soc_vn_pipe.py` splits the core into S1 (IF + RF read) /
+`designs/rocket_hand/soc_vn_pipe.py` splits the core into S1 (IF + RF read) /
 S2 (EX + MEM + WB) with valid/stall gating: the five pipeline registers
 (s2_valid/pc/v1/v2/insn) load only on `issue_en`, so bubble/stall cycles
 leave the S2 cone unchanged. Hazards: full EX->IF forwarding (no RAW

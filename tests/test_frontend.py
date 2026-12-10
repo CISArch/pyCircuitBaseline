@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from pycircuit import Circuit, module, testbench, Tb, u
 
-from rocket.frontend import frontend
+from rocket_hand.frontend import frontend
 
 W0 = 0x00000013   # nop
 W1 = 0x00000093   # addi x1,x0,0

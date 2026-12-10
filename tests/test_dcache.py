@@ -1,4 +1,4 @@
-# tests for designs/rocket/dcache.py (blocking HellaCache, contract v2)
+# tests for designs/rocket_hand/dcache.py (blocking HellaCache, contract v2)
 # Cases: LB/LBU/LH/LHU/LW/LWU/LD extraction (incl. 0x88776655 sign behavior),
 # back-to-back pipelined loads with tag echo, store->load same-address visibility,
 # partial-mask store, single-cycle resp pulse at fire+2, AMO-as-MISC (phase-2 cut),
@@ -8,7 +8,7 @@
 # 0 in this toolchain build); dbg_* ports stay wired for the tile contract.
 from pycircuit import Circuit, module, testbench, Tb, u
 
-from rocket.dcache import dcache
+from rocket_hand.dcache import dcache
 
 
 @module

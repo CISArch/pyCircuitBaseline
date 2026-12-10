@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pycircuit import Circuit, module, testbench, Tb, u
 
-from rocket.isa import imm_s
+from rocket_hand.isa import imm_s
 
 
 @module

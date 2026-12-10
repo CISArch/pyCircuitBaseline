@@ -5,7 +5,7 @@
 组合重求值，见 runtime pyc_tb.hpp runCycleAutoTrace）。故本文件节奏：事务在偶数周期 N
 驱动，组合输出在 N+1 断言；写提交的寄存器由后续读事务回读。
 
-期望值全部手写并附推导（对照 designs/rocket/csr.py 注释里的 CSR.scala 行号）。
+期望值全部手写并附推导（对照 designs/rocket_hand/csr.py 注释里的 CSR.scala 行号）。
 
 覆盖（对照任务清单）：
   ①rw 写/读回全部实现 CSR（W/S/C 语义 + 只读拒绝 mhartid/misa + 不存在地址 read_illegal）
@@ -23,7 +23,7 @@ from os import path
 sys.path.insert(0, path.join(path.dirname(path.abspath(__file__)), "..", "designs"))
 
 from pycircuit import Circuit, module, testbench, Tb
-from rocket.csr import csrfile
+from rocket_hand.csr import csrfile
 
 
 @module

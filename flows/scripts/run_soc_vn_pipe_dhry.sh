@@ -8,7 +8,7 @@ source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 pyc_find_pycc
 repo_root="${PYC_ROOT_DIR}"
-baseline_dir="${repo_root}/designs/rocket"
+baseline_dir="${repo_root}/designs/rocket_hand"
 dhry_dir="${baseline_dir}/programs/dhrystone"
 gcc="${RISCV_GCC:?set RISCV_GCC to riscv64-unknown-elf-gcc}"
 objcopy="$(echo "${gcc}" | sed 's/gcc/objcopy/')"

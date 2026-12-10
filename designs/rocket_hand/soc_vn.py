@@ -3,7 +3,7 @@ from __future__ import annotations
 from pycircuit import Circuit, module, sext, u, zext
 from pycircuit.hw import cat
 
-from designs.rocket.isa import imm_b, imm_i, imm_j, imm_s, imm_u
+from designs.rocket_hand.isa import imm_b, imm_i, imm_j, imm_s, imm_u
 
 
 @module(name="SocVn")

@@ -16,13 +16,13 @@ pyCircuit RocketChip work):
 | tree snapshot imported into this repo | `e1ef1d5` (`workload/`, `tests/`; `soc_vn.py` taken from `e1ef1d5^`) |
 | this repo import commit | `41b2d47` |
 
-The core implementation lives in this repo at `designs/rocket/`; this
+The core implementation lives in this repo at `designs/rocket_hand/`; this
 directory (`designs/baselines/rocketchip/`) holds the tb, programs, tools
 and docs deliverables.
 
 ## Contents
 
-- `designs/rocket/soc_vn.py` — the core (`soc_vn` module); `designs/rocket/isa.py` — immediate encodings.
+- `designs/rocket_hand/soc_vn.py` — the core (`soc_vn` module); `designs/rocket_hand/isa.py` — immediate encodings.
 - `tb/test_soc_vn.py` — pyCircuit testbench wrapper (`build()` entry).
 - `programs/` — self-checking M/A smoke assembly, Dhrystone sources
   (standard sext-LUI semantics, stack via `la`), riscv-tests link script.

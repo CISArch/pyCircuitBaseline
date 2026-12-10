@@ -1,5 +1,5 @@
 # ALU 单元测试（tests/test_alu.py）
-# 用例期望值由测试内 Python 参考模型 alu_ref 计算（逐位同构 ALU.scala，见 designs/rocket/alu.py）。
+# 用例期望值由测试内 Python 参考模型 alu_ref 计算（逐位同构 ALU.scala，见 designs/rocket_hand/alu.py）。
 # 每个用例标注对应 Scala 行号；验证口径：pycircuit.cli build --target cpp → cpp_executable 退出码 0。
 import os
 import sys
@@ -10,7 +10,7 @@ if _dsg not in sys.path:
     sys.path.insert(0, _dsg)
 
 from pycircuit import Circuit, module, testbench, Tb, u
-from rocket.alu import alu, alu_ref, FN_ADD, FN_SL, FN_SEQ, FN_SNE, FN_XOR, FN_SR, FN_OR, \
+from rocket_hand.alu import alu, alu_ref, FN_ADD, FN_SL, FN_SEQ, FN_SNE, FN_XOR, FN_SR, FN_OR, \
     FN_AND, FN_SUB, FN_SRA, FN_SLT, FN_SGE, FN_SLTU, FN_SGEU
 
 M64 = (1 << 64) - 1

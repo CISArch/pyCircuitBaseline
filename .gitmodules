@@ -1,0 +1,12 @@
+[submodule "third_party/fir2pyc"]
+	path = third_party/fir2pyc
+	url = https://github.com/CISArch/fir2pyc.git
+	branch = main
+[submodule "third_party/rocketchip"]
+	path = third_party/rocketchip
+	url = https://github.com/CISArch/rocketchip.git
+	branch = main
+[submodule "third_party/benchmarks"]
+	path = third_party/benchmarks
+	url = https://github.com/CISArch/pycircuit-benchmarks.git
+	branch = master

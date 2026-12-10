@@ -1,5 +1,5 @@
 # BreakpointUnit 单元测试（tests/test_breakpoint.py）
-# 期望值由测试内 Python 参考模型 bp_ref 计算（逐条对应 Breakpoint.scala 行为，见 designs/rocket/breakpoint.py）。
+# 期望值由测试内 Python 参考模型 bp_ref 计算（逐条对应 Breakpoint.scala 行为，见 designs/rocket_hand/breakpoint.py）。
 # 组合逻辑：配置于拍 s 驱动、s+2 采样（pilot 实测口径）。
 # 验证口径：pycircuit.cli build --target cpp → cpp_executable 退出码 0。
 import os
@@ -11,7 +11,7 @@ if _dsg not in sys.path:
     sys.path.insert(0, _dsg)
 
 from pycircuit import Circuit, module, testbench, Tb, u
-from rocket.breakpoint import breakpoint_unit, bp_ref, _STATUS_FIELDS, _CTRL_FIELDS
+from rocket_hand.breakpoint import breakpoint_unit, bp_ref, _STATUS_FIELDS, _CTRL_FIELDS
 
 M39 = (1 << 39) - 1
 

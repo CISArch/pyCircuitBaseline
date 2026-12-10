@@ -20,7 +20,7 @@
 #     resp pulse with has_data=0 (comment only, no functional AMO yet).
 #   - no clock gating / no perf counters (io.cpu.perf analog absent in v2 contract).
 #
-# Backend: designs/rocket/memarray.py mem_model (lead-owned), 1-cycle sync resp;
+# Backend: designs/rocket_hand/memarray.py mem_model (lead-owned), 1-cycle sync resp;
 # dcache adds one stage on top => cpu resp at fire+2. dbg_* pass through to the array.
 from pycircuit import Circuit, module, u
 

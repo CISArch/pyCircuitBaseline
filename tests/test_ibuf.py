@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pycircuit import Circuit, module, testbench, Tb, u
 
-from rocket.ibuf import ibuf
+from rocket_hand.ibuf import ibuf
 
 RV = 0x0        # 复位取指基址（exp_pc 复位值=0；reset_vector 端口按契约保留）
 RB = 0x2000

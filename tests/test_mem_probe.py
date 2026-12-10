@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pycircuit import Circuit, module, testbench, Tb
 
-from designs.rocket.mem_probe import mem_probe
+from designs.rocket_hand.mem_probe import mem_probe
 
 
 @module
