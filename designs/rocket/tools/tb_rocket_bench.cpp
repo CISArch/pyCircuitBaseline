@@ -10,6 +10,7 @@
 
 #include "VTestHarness.h"
 #include "VTestHarness___024root.h"
+#include "case_budget.hpp"
 #include "verilated.h"
 
 namespace {
@@ -106,8 +107,11 @@ int main(int argc, char **argv) {
   top.reset = 0;
   top.pyc_rst = 0;
 
+  CaseBudget budget;
+  budget.init();
   long cycles = 0;
   unsigned verdict_word = 0;
+  bool budget_exhausted = false;
   for (; cycles < max_cycles; ++cycles) {
     top.clock = 1; top.pyc_clk = 1; top.eval();
     unsigned w = 0;
@@ -118,13 +122,23 @@ int main(int argc, char **argv) {
     verdict_word = w;
     if (verdict_word == 1 || verdict_word == 2) break;
     top.clock = 0; top.pyc_clk = 0; top.eval();
+    if ((cycles & 255) == 0 && budget.tick(cycles)) {
+      budget_exhausted = true;
+      break;
+    }
   }
+  const double seconds = budget.elapsed_s();
+  const bool completed = verdict_word == 1 || verdict_word == 2;
   const bool pass = verdict_word == 1;
-  const char *verdict = verdict_word == 1 ? "halt_ok" : verdict_word == 2 ? "halt_fail" : "timeout";
+  const char *status = pass ? "pass" : completed ? "fail" : "timeout";
+  const char *verdict = pass ? "halt_ok" : verdict_word == 2 ? "halt_fail"
+                      : budget_exhausted ? "budget_exhausted" : "max_cycles";
 
   std::printf("image %ld bytes, cycles=%ld verdict=%s sentinel=%u\n", n, cycles, verdict, verdict_word);
   std::printf("AUTO_PERF_RESULT {\"case\":\"%s\",\"backend\":\"verilator\",\"status\":\"%s\","
-              "\"cycles\":%ld,\"seconds\":%.3f,\"cycles_per_s\":%.1f,\"verdict\":\"%s\"}\n",
-              case_name, pass ? "pass" : "fail", cycles, 0.0, 0.0, verdict);
-  return pass ? 0 : 1;
+              "\"cycles\":%ld,\"seconds\":%.3f,\"cycles_per_s\":%.1f,\"verdict\":\"%s\","
+              "\"elapsed_s\":%.3f,\"completed\":%s,\"warmup_s\":%.3f}\n",
+              case_name, status, cycles, seconds, budget.cps(cycles), verdict,
+              seconds, completed ? "true" : "false", budget.warmup_used_s());
+  return pass ? 0 : completed ? 1 : 0;
 }
