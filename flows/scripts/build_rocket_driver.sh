@@ -15,16 +15,16 @@ case "${mode}" in
          extra_src="${PYC_ROOT_DIR}/designs/rocket/tools/simdtm_dmi.cpp";;
   *) pyc_die "unknown driver mode: ${mode} (bench|dtm)";;
 esac
-extra_flags=""
+extra_flags="-I${PYC_ROOT_DIR}/designs/rocket/tools"
 link_flags=""
 if [[ "${mode}" == "dtm" ]]; then
   : "${PYC_FESVR_INC:?set PYC_FESVR_INC to the dir containing fesvr/dtm.h}"
   : "${PYC_FESVR_LIBDIR:?set PYC_FESVR_LIBDIR to the dir containing libfesvr.a}"
-  extra_flags="-I${PYC_FESVR_INC}"
+  extra_flags+=" -I${PYC_FESVR_INC}"
   link_flags="-L${PYC_FESVR_LIBDIR} -lfesvr"
 fi
 jobs="${PYC_OPT_BUILD_JOBS:-${PYC_SIM_JOBS:-8}}"
-cxx_opt="${PYC_OPT_CXX_OPT:--O2}"
+cxx_opt="${PYC_OPT_CXX_OPT:--O3} -DNDEBUG"
 
 pyc_find_pycc
 tc_root="${PYC_TOOLCHAIN_ROOT:-$(pyc_toolchain_root 2>/dev/null || true)}"

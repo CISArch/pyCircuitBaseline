@@ -197,6 +197,56 @@ pyc_out_root() {
   echo "${PYC_ROOT_DIR}/.pycircuit_out"
 }
 
+# Emit one AUTO_PERF_RESULT line with the program-runner contract fields plus
+# the budget report fields. Empty numeric arguments become JSON null.
+pyc_emit_result() {
+  local case_name="$1" backend="$2" status="$3" cycles="$4" seconds="$5"
+  local rate="$6" verdict="$7" completed="${8:-false}" warmup="${9:-0}"
+  PYC_RESULT_CASE="${case_name}" PYC_RESULT_BACKEND="${backend}" \
+  PYC_RESULT_STATUS="${status}" PYC_RESULT_CYCLES="${cycles}" \
+  PYC_RESULT_SECONDS="${seconds}" PYC_RESULT_RATE="${rate}" \
+  PYC_RESULT_VERDICT="${verdict}" PYC_RESULT_COMPLETED="${completed}" \
+  PYC_RESULT_WARMUP="${warmup}" python3 - <<'PY'
+import json
+import os
+
+
+def number(name):
+    value = os.environ.get(name, "")
+    if value == "":
+        return None
+    try:
+        return float(value)
+    except ValueError:
+        return None
+
+
+def integer(name):
+    value = os.environ.get(name, "")
+    if value == "":
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        return None
+
+
+payload = {
+    "case": os.environ["PYC_RESULT_CASE"],
+    "backend": os.environ["PYC_RESULT_BACKEND"],
+    "status": os.environ["PYC_RESULT_STATUS"],
+    "cycles": integer("PYC_RESULT_CYCLES"),
+    "seconds": number("PYC_RESULT_SECONDS"),
+    "cycles_per_s": number("PYC_RESULT_RATE"),
+    "verdict": os.environ.get("PYC_RESULT_VERDICT", ""),
+    "elapsed_s": number("PYC_RESULT_SECONDS"),
+    "completed": os.environ.get("PYC_RESULT_COMPLETED", "false") == "true",
+    "warmup_s": number("PYC_RESULT_WARMUP"),
+}
+print("AUTO_PERF_RESULT " + json.dumps(payload, separators=(",", ":")))
+PY
+}
+
 # Build the C++ model for a design directory. Generated designs own their
 # pipeline (see flows/scripts/build_rocket.sh); hand-written designs keep using
 # the pycircuit frontend. Prints the directory holding the model sources.

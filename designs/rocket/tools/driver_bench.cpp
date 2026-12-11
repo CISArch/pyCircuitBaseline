@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "case_budget.hpp"
 #include "TestHarness.hpp"
 
 namespace {
@@ -134,9 +135,11 @@ int main(int argc, char **argv) {
   dut.reset = pyc::cpp::Wire<1>(0);
   dut.pyc_rst = pyc::cpp::Wire<1>(0);
 
-  const auto t0 = std::chrono::steady_clock::now();
+  CaseBudget budget;
+  budget.init();
   long cycles = 0;
   int verdict_word = 0;
+  bool budget_exhausted = false;
   for (; cycles < max_cycles; ++cycles) {
     posedge();
     unsigned long long voff = kVerdictOff;
@@ -146,17 +149,24 @@ int main(int argc, char **argv) {
     verdict_word = static_cast<int>(w);
     if (verdict_word == 1 || verdict_word == 2) break;
     negedge();
+    if ((cycles & 255) == 0 && budget.tick(cycles)) {
+      budget_exhausted = true;
+      break;
+    }
   }
-  const auto t1 = std::chrono::steady_clock::now();
-  const double seconds = std::chrono::duration<double>(t1 - t0).count();
+  const double seconds = budget.elapsed_s();
+  const bool completed = verdict_word == 1 || verdict_word == 2;
   const bool pass = verdict_word == 1;
-  const char *verdict = verdict_word == 1 ? "halt_ok" : verdict_word == 2 ? "halt_fail" : "timeout";
+  const char *status = pass ? "pass" : completed ? "fail" : "timeout";
+  const char *verdict = pass ? "halt_ok" : verdict_word == 2 ? "halt_fail"
+                      : budget_exhausted ? "budget_exhausted" : "max_cycles";
 
   std::printf("image %zu bytes, cycles=%ld verdict=%s sentinel=%d\n", bytes.size(), cycles,
               verdict, verdict_word);
   std::printf("AUTO_PERF_RESULT {\"case\":\"%s\",\"backend\":\"cpp\",\"status\":\"%s\","
-              "\"cycles\":%ld,\"seconds\":%.3f,\"cycles_per_s\":%.1f,\"verdict\":\"%s\"}\n",
-              case_name, pass ? "pass" : "fail", cycles, seconds,
-              cycles / (seconds > 0 ? seconds : 1e-9), verdict);
-  return pass ? 0 : 1;
+              "\"cycles\":%ld,\"seconds\":%.3f,\"cycles_per_s\":%.1f,\"verdict\":\"%s\","
+              "\"elapsed_s\":%.3f,\"completed\":%s,\"warmup_s\":%.3f}\n",
+              case_name, status, cycles, seconds, budget.cps(cycles), verdict,
+              seconds, completed ? "true" : "false", budget.warmup_used_s());
+  return pass ? 0 : completed ? 1 : 0;
 }

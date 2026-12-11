@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <chrono>
 
+#include "case_budget.hpp"
 #include "TestHarness.hpp"
 #include "SimDTM.hpp"
 
@@ -42,21 +43,31 @@ int main(int argc, char **argv) {
   dut.reset = pyc::cpp::Wire<1>(0);
   dut.pyc_rst = pyc::cpp::Wire<1>(0);
 
-  const auto t0 = std::chrono::steady_clock::now();
+  CaseBudget budget;
+  budget.init();
   long c = 16;
+  bool budget_exhausted = false;
   for (; c < max_cycles; ++c) {
     cycle();
     if (dut.iosuccess.toBool()) break;
+    if ((c & 255) == 0 && budget.tick(c)) {
+      budget_exhausted = true;
+      break;
+    }
   }
-  const auto t1 = std::chrono::steady_clock::now();
-  const double seconds = std::chrono::duration<double>(t1 - t0).count();
-  const bool pass = dut.iosuccess.toBool() && simdtm_exit_code() == 0;
+  const double seconds = budget.elapsed_s();
+  const bool completed = dut.iosuccess.toBool();
+  const bool pass = completed && simdtm_exit_code() == 0;
+  const char *status = pass ? "pass" : completed ? "fail" : "timeout";
+  const char *verdict = pass ? "htif_exit" : completed ? "htif_fail"
+                      : budget_exhausted ? "budget_exhausted" : "max_cycles";
 
   std::printf("end c=%ld iosuccess=%u exit_code=%d done_c=%llu wall=%.0fs\n",
               c, (unsigned)dut.iosuccess.toBool(), simdtm_exit_code(), simdtm_done_cycle(), seconds);
   std::printf("AUTO_PERF_RESULT {\"case\":\"%s\",\"backend\":\"cpp\",\"status\":\"%s\","
-              "\"cycles\":%ld,\"seconds\":%.3f,\"cycles_per_s\":%.1f,\"verdict\":\"%s\"}\n",
-              case_name, pass ? "pass" : "fail", c, seconds,
-              c / (seconds > 0 ? seconds : 1e-9), pass ? "htif_exit" : "timeout");
-  return pass ? 0 : 1;
+              "\"cycles\":%ld,\"seconds\":%.3f,\"cycles_per_s\":%.1f,\"verdict\":\"%s\","
+              "\"elapsed_s\":%.3f,\"completed\":%s,\"warmup_s\":%.3f}\n",
+              case_name, status, c, seconds, budget.cps(c), verdict,
+              seconds, completed ? "true" : "false", budget.warmup_used_s());
+  return pass ? 0 : completed ? 1 : 0;
 }

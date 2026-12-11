@@ -206,7 +206,7 @@ fi
 
 # ---------------------------------------------------------------- 5. cpp
 cpp_dir="${vdir}/model/device/cpp"
-if [[ "${force}" -eq 1 ]] || ! stamp "${vdir}/.cpp.key" || ! ls "${cpp_dir}"/*/*.cpp >/dev/null 2>&1; then
+if [[ "${force}" -eq 1 ]] || ! stamp "${vdir}/.cpp.key" || ! ls "${cpp_dir}"/*.cpp >/dev/null 2>&1; then
   say "pycc: cpp -> ${cpp_dir}"
   rm -rf "${cpp_dir}"; mkdir -p "${cpp_dir}"
   rm -f "${vdir}/.cpp.key"
