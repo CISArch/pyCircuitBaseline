@@ -39,13 +39,15 @@
     },
     "variants": {
       "bench": {
-        "description": "跑基准/直通内存的变体：DTM 不需要，SimDTM 以常量桩取代，顶层不含调试端口。",
+        "description": "跑基准/直通内存的变体：DTM 不需要，SimDTM 以常量桩取代，顶层不含调试端口；BootROM 位于 0x10040 的是 wfi 等待路径（正常由 DTM 置 PC），故把 reset vector 重定向到 0x80000000 直接从镜像启动。",
+        "bootVector": "80000000",
         "params": {
           "--stub-extmodules": true,
-          "--keep-extmodules": [
-            "EICG_wrapper"
-          ],
-          "--ext-registered": []
+          "--keep-extmodules": [],
+          "--ext-registered": [],
+          "--rewrite-literal": [
+            "0h10040=UInt<32>(\"h80000000\")"
+          ]
         }
       },
       "dtm": {
@@ -53,8 +55,7 @@
         "params": {
           "--stub-extmodules": true,
           "--keep-extmodules": [
-            "SimDTM",
-            "EICG_wrapper"
+            "SimDTM"
           ],
           "--ext-registered": [
             "SimDTM"
@@ -77,13 +78,13 @@
     {
       "module": "EICG_wrapper",
       "count": 1,
-      "disposition": "keep",
+      "disposition": "stub",
       "variants": [
         "bench",
         "dtm"
       ],
       "registered": false,
-      "reason": "时钟门控单元（integrated clock gating）：必须保留为 ext_module，桩化会切断时钟。"
+      "reason": "时钟门控单元（integrated clock gating）：fir2pyc 桩化时把 clock 输出直通到 clock 输入，门控保持常开；保留为 ext_module 会让派生时钟进入 pyc-check-clock-domains 而报错。"
     },
     {
       "module": "plusarg_reader",
@@ -98,8 +99,8 @@
     }
   ],
   "status": {
-    "phase": "P2",
-    "implemented": false,
-    "note": "本阶段只有 README + spec；生成器（build_rocket.sh / bench 变体）属于 P3。当前构建走 designs/rocket_hand。"
+    "phase": "P3",
+    "implemented": true,
+    "note": "flows/scripts/build_rocket.sh 按本契约生成 bench/dtm 两变体；产物在 .pycircuit_out/rocket/<variant>/，按 fir 哈希 + 变体 + 工具链版本缓存。"
   }
 }
