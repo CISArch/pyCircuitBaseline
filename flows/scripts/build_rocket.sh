@@ -27,6 +27,7 @@ env:
   ROCKETCHIP_DIR       upstream rocket-chip checkout used by elaborate.sh
                        (default: third_party/rocketchip/.work/rocket-chip)
   FIRTOOL              CIRCT firtool 1.62.0 binary (required by fir2pyc)
+  ROCKET_FIR           prebuilt TestHarness.fir; skips elaborate (no JVM needed)
   PYC_OPT_LOGIC_DEPTH  pycc --logic-depth (default 4096)
 EOF
 }
@@ -93,7 +94,13 @@ toolchain_key() {
 
 # ---------------------------------------------------------------- 1. FIRRTL
 fir="${out}/fir/TestHarness.fir"
-if [[ ! -s "${fir}" ]]; then
+if [[ -s "${fir}" ]]; then
+  :
+elif [[ -n "${ROCKET_FIR:-}" && -s "${ROCKET_FIR}" ]]; then
+  mkdir -p "$(dirname -- "${fir}")"
+  cp -f "${ROCKET_FIR}" "${fir}"
+  say "fir: reused prebuilt ${ROCKET_FIR}"
+else
   say "elaborate: ${rc_dir}/scripts/elaborate.sh"
   rm -rf "${out}/fir-build"
   (
