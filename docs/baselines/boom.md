@@ -13,8 +13,10 @@ pyCircuit MLIR with fir2pyc. Pipeline (four steps, driven by
    `--stub-oversized-mems`, so the AXI4RAM maps to real `pyc.byte_mem`
    (8 lanes x 32Mi bytes per lane; a stubbed memory would read 0 and never
    boot).
-2. **pycc** — `--emit=cpp --logic-depth 1024` (plus `--state-loop=false`,
-   the flow default) to a single-TU generated C++ file.
+2. **pycc** — `--emit=cpp --flatten --logic-depth 1024` (plus
+   `--state-loop=false`, the flow default) to a single-TU generated C++
+   file; `--flatten` inlines all module instances so storage and port
+   symbols sit directly on the top struct.
 3. **g++** — `-O1/-O3 -std=c++20 -ftemplate-depth=4096 -I <v2>/runtime`,
    co-compiling `<v2>/runtime/cpp/pyc_runtime.cpp` (the runtime is
    header-only; no `libpyc4_runtime.a` is linked).
@@ -119,4 +121,3 @@ at `0x80000040` instead of running to completion.
 
 **Reference behaviour** (firtool netlist, same image): `done=1`, 142934 cycles,
 halt at `0x80001634`.
-

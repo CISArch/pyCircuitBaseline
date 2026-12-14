@@ -217,7 +217,7 @@ if [[ "${force}" -eq 1 ]] || ! stamp "${vdir}/.cpp.key" || ! ls "${cpp_dir}"/*.c
   say "pycc: cpp -> ${cpp_dir}"
   rm -rf "${cpp_dir}"; mkdir -p "${cpp_dir}"
   rm -f "${vdir}/.cpp.key"
-  "${PYCC}" "${mlir}" --emit=cpp --out-dir "${cpp_dir}" --cpp-split=module \
+  "${PYCC}" "${mlir}" --emit=cpp --flatten --out-dir "${cpp_dir}" --cpp-split=module \
     --cpp-compile-budget=false --logic-depth="${logic_depth}" || pyc_die "pycc cpp emit failed"
   mark "${vdir}/.cpp.key"
 else

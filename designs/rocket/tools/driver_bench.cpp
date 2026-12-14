@@ -83,24 +83,24 @@ int main(int argc, char **argv) {
 
   TestHarness dut;
   Lane *ls[8] = {
-      dut.mem__inst->srams__inst->AXI4RAM_rst_i1_mem_1,
-      dut.mem__inst->srams__inst->AXI4RAM_rst_i1_mem_2,
-      dut.mem__inst->srams__inst->AXI4RAM_rst_i1_mem_3,
-      dut.mem__inst->srams__inst->AXI4RAM_rst_i1_mem_4,
-      dut.mem__inst->srams__inst->AXI4RAM_rst_i1_mem_5,
-      dut.mem__inst->srams__inst->AXI4RAM_rst_i1_mem_6,
-      dut.mem__inst->srams__inst->AXI4RAM_rst_i1_mem_7,
-      dut.mem__inst->srams__inst->AXI4RAM_rst_i1_mem_8,
+      dut.AXI4RAM_rst_i1_mem_1,
+      dut.AXI4RAM_rst_i1_mem_2,
+      dut.AXI4RAM_rst_i1_mem_3,
+      dut.AXI4RAM_rst_i1_mem_4,
+      dut.AXI4RAM_rst_i1_mem_5,
+      dut.AXI4RAM_rst_i1_mem_6,
+      dut.AXI4RAM_rst_i1_mem_7,
+      dut.AXI4RAM_rst_i1_mem_8,
   };
   pyc::cpp::pycSyncMemNM<9, 8, 512, 1, 1, true> *ms[8] = {
-      dut.mmio_mem__inst->srams__inst->AXI4RAM_1_rst_i1_mem_1,
-      dut.mmio_mem__inst->srams__inst->AXI4RAM_1_rst_i1_mem_2,
-      dut.mmio_mem__inst->srams__inst->AXI4RAM_1_rst_i1_mem_3,
-      dut.mmio_mem__inst->srams__inst->AXI4RAM_1_rst_i1_mem_4,
-      dut.mmio_mem__inst->srams__inst->AXI4RAM_1_rst_i1_mem_5,
-      dut.mmio_mem__inst->srams__inst->AXI4RAM_1_rst_i1_mem_6,
-      dut.mmio_mem__inst->srams__inst->AXI4RAM_1_rst_i1_mem_7,
-      dut.mmio_mem__inst->srams__inst->AXI4RAM_1_rst_i1_mem_8,
+      dut.AXI4RAM_1_rst_i1_mem_1,
+      dut.AXI4RAM_1_rst_i1_mem_2,
+      dut.AXI4RAM_1_rst_i1_mem_3,
+      dut.AXI4RAM_1_rst_i1_mem_4,
+      dut.AXI4RAM_1_rst_i1_mem_5,
+      dut.AXI4RAM_1_rst_i1_mem_6,
+      dut.AXI4RAM_1_rst_i1_mem_7,
+      dut.AXI4RAM_1_rst_i1_mem_8,
   };
   for (int i = 0; i < 8; ++i) {
     if (!ls[i] || !ms[i]) { std::fprintf(stderr, "null memory lane %d\n", i + 1); return 2; }

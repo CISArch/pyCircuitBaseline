@@ -39,9 +39,9 @@ if [[ ! -f "${top_mlir}" ]]; then
   (cd -- "${fir2pyc_root}" && python3 -m src.fir2pyc.cli emit "${fir}" --top "${top}" -o "${top_mlir}")
 fi
 
-echo "== [2/4] pycc --emit=cpp ${state_loop_flag:-(state-loop on)} --logic-depth 1024 =="
+echo "== [2/4] pycc --emit=cpp --flatten ${state_loop_flag:-(state-loop on)} --logic-depth 1024 =="
 if [[ ! -f "${gen_cpp}" ]]; then
-  pycc_args=(--emit=cpp --logic-depth 1024 -o "${gen_cpp}")
+  pycc_args=(--emit=cpp --flatten --logic-depth 1024 -o "${gen_cpp}")
   if [[ -n "${state_loop_flag}" ]]; then pycc_args+=("${state_loop_flag}"); fi
   "${pycc}" "${top_mlir}" "${pycc_args[@]}"
 fi
