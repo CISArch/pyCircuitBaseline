@@ -51,7 +51,7 @@ out="$(pyc_out_root)/baselines/soc_vn_case"
 rocket_out="$(pyc_out_root)/rocket"
 logic_depth="${PYC_OPT_LOGIC_DEPTH:-4096}"
 verilator_opt="${PYC_OPT_VERILATOR_OPT:--O3}"
-jobs="${PYC_OPT_BUILD_JOBS:-${PYC_SIM_JOBS:-8}}"
+jobs="${PYC_OPT_BUILD_JOBS:-$(nproc)}"
 tc_root="${PYC_TOOLCHAIN_ROOT:-$(pyc_toolchain_root 2>/dev/null || true)}"
 mkdir -p "${out}/bench" "${out}/logs" "${out}/verilator"
 
