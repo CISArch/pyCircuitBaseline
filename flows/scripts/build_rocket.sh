@@ -29,6 +29,8 @@ env:
   FIRTOOL              CIRCT firtool 1.62.0 binary (required by fir2pyc)
   ROCKET_FIR           prebuilt TestHarness.fir; skips elaborate (no JVM needed)
   PYC_OPT_LOGIC_DEPTH  pycc --logic-depth (default 4096)
+  PYC_DUMP_PASS_IR     optional dir; the cpp emit keeps one IR snapshot per
+                       pass under <dir>/cpp (PYC_DUMP_PASS_IR_PHASE / _MAX_LINES)
 EOF
 }
 
@@ -213,12 +215,29 @@ fi
 
 # ---------------------------------------------------------------- 5. cpp
 cpp_dir="${vdir}/model/device/cpp"
+emit_cpp() {
+  "${PYCC}" "${mlir}" --emit=cpp --flatten --out-dir "${cpp_dir}" --cpp-split=module \
+    --cpp-compile-budget=false --logic-depth="${logic_depth}" "$@"
+}
+# PYC_DUMP_PASS_IR=<dir> keeps one IR snapshot per pass of the cpp emit in <dir>/cpp.
+pass_ir_args=()
+if [[ -n "${PYC_DUMP_PASS_IR:-}" ]]; then
+  mkdir -p "${PYC_DUMP_PASS_IR}/cpp"
+  pass_ir_args=(--dump-pass-ir="${PYC_DUMP_PASS_IR}/cpp"
+    "--dump-pass-ir-phase=${PYC_DUMP_PASS_IR_PHASE:-after}"
+    "--dump-pass-ir-max-lines=${PYC_DUMP_PASS_IR_MAX_LINES:-5000}")
+fi
 if [[ "${force}" -eq 1 ]] || ! stamp "${vdir}/.cpp.key" || ! ls "${cpp_dir}"/*.cpp >/dev/null 2>&1; then
   say "pycc: cpp -> ${cpp_dir}"
   rm -rf "${cpp_dir}"; mkdir -p "${cpp_dir}"
   rm -f "${vdir}/.cpp.key"
-  "${PYCC}" "${mlir}" --emit=cpp --flatten --out-dir "${cpp_dir}" --cpp-split=module \
-    --cpp-compile-budget=false --logic-depth="${logic_depth}" || pyc_die "pycc cpp emit failed"
+  if ! emit_cpp ${pass_ir_args[@]+"${pass_ir_args[@]}"}; then
+    # The dump is diagnostics only: it must never fail the emit.
+    [[ ${#pass_ir_args[@]} -eq 0 ]] && pyc_die "pycc cpp emit failed"
+    say "pass IR dump broke the emit; retrying without it"
+    rm -rf "${cpp_dir}"; mkdir -p "${cpp_dir}"
+    emit_cpp || pyc_die "pycc cpp emit failed"
+  fi
   mark "${vdir}/.cpp.key"
 else
   say "cpp: cached (${cpp_dir})"
