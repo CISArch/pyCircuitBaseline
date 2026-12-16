@@ -39,7 +39,8 @@ pyc_find_pycc
 repo_root="${PYC_ROOT_DIR}"
 bench_root="${repo_root}/third_party/benchmarks"
 max_cycles="${max_cycles:-${PYC_OPT_RUN_MAX_CYCLES:-100000000}}"
-iterations="${PYC_OPT_BENCH_ITERATIONS:-10}"
+# CoreMark iteration count; sized for the per-backend C++ time budget.
+iterations="${PYC_OPT_BENCH_ITERATIONS:-4}"
 mm_n="${PYC_OPT_MM_N:-24}"
 mm_r="${PYC_OPT_MM_R:-4}"
 median_repeat="${PYC_OPT_MEDIAN_REPEAT:-4}"

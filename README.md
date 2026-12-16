@@ -160,6 +160,9 @@ PYC_OPT_CORE=cv32e40p flows/scripts/run_bench_case.sh --bench coremark  # 显式
 （0x80007F00 = pass / 0x80007E00 = fail），runner 轮询 commit PC 判定；
 镜像预算 text ≤ 0x7D00、data+bss ≤ 0x6E00，由 link.ld 断言守卫。
 
+CoreMark 默认 `ITERATIONS=4`（`PYC_OPT_BENCH_ITERATIONS` 可覆盖）：10 次迭代的
+镜像在 C++ 后端 60 s 预算内只能跑完约一半。
+
 ## 入口与文档
 
 - **Makefile**：`check` / `test` / `run` / `test-contract` 等入口。
