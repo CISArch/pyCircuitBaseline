@@ -119,6 +119,10 @@ else
   say "building ${bench} image (iterations=${iterations}, mm_n=${mm_n})"
   "${bench_root}/scripts/build_rocket64.sh" "${build_args[@]}" \
     || emit_fail "${bench} image build failed"
+   if [[ "${bench}" == "dhrystone" && -f "${img_dir}/dhrystone64.img" ]]; then
+     mv "${img_dir}/dhrystone64.img" "${img_dir}/dhrystone.img"
+     mv "${img_dir}/dhrystone64.elf" "${img_dir}/dhrystone.elf"
+   fi
 fi
 
 # Generated bench-variant model from designs/rocket (fir2pyc pipeline).
