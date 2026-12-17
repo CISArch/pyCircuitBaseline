@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Dual-backend RV64 bench case on the fir2pyc-generated Rocket TestHarness
-# (bench variant). The image is poked into the AXI4RAM lanes, halt addresses
-# hold a stub that writes a sentinel into uncached MMIO, and both backends read
-# the same word at the same posedge.
+# RV64 bench case on the fir2pyc-generated Rocket TestHarness (bench variant).
+# The image is poked into the AXI4RAM lanes, halt addresses hold a stub that
+# writes a sentinel into uncached MMIO, and every backend reads the same word at
+# the same posedge. --with-chisel adds the firtool/Verilator reference backend.
 #
 # Each backend gets its own wall-clock budget; only the simulator process is
 # timed, never image/model generation or compilation.
@@ -15,13 +15,14 @@ say() { echo "[rocketbench] $*" >&2; }
 
 usage() {
   cat >&2 <<'EOF'
-usage: run_rocket_bench_case.sh --bench <coremark|mm|multiply|qsort|median>
-         [--max-cycles N]
+usage: run_rocket_bench_case.sh --bench <dhrystone|coremark|mm|multiply|qsort|median>
+         [--max-cycles N] [--with-chisel]
 EOF
 }
 
 bench=""
 max_cycles=""
+with_chisel=0
 need_value() {
   [[ $# -ge 2 ]] || { usage; pyc_die "missing value for $1"; }
 }
@@ -29,6 +30,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --bench) need_value "$@"; bench="$2"; shift 2;;
     --max-cycles) need_value "$@"; max_cycles="$2"; shift 2;;
+    --with-chisel) with_chisel=1; shift;;
     -h|--help) usage; exit 0;;
     *) usage; pyc_die "unknown argument: $1";;
   esac
@@ -60,6 +62,9 @@ emit_fail() {
   local verdict="$1"
   pyc_emit_result "${bench}" cpp fail "" "" "" "${verdict}" false 0
   pyc_emit_result "${bench}" verilator fail "" "" "" "${verdict}" false 0
+  if [[ "${with_chisel}" -eq 1 ]]; then
+    pyc_emit_result "${bench}" verilator_chisel fail "" "" "" "${verdict}" false 0
+  fi
   exit 1
 }
 
@@ -141,6 +146,9 @@ driver="${out}/bench/driver_bench_cpp"
 # preload/read them without making the whole model public.
 vl_dir="${rocket_out}/bench/model/device/verilog"
 vl_mdir="${out}/verilator"
+if [[ "${with_chisel}" -eq 1 ]]; then
+  vl_mdir="${out}/verilator_compare"
+fi
 vl_exe="${vl_mdir}/rocket_bench_vl"
 need_build=0
 [[ -x "${vl_exe}" ]] || need_build=1
@@ -153,13 +161,37 @@ if [[ ! -f "${vl_dir}/TestHarness.v" ]]; then
   emit_fail "generated Verilog not found (${vl_dir}/TestHarness.v)"
 fi
 if [[ "${need_build}" -eq 1 ]]; then
-  say "building Verilator bench model"
-  ( cd "${vl_dir}" && "${VERILATOR:-verilator}" --cc --exe --build \
-      -Wno-fatal ${verilator_opt} -j "${jobs}" --Mdir "${vl_mdir}" --top-module TestHarness \
-      -I"${tc_root}/include/verilog" *.v \
+  if [[ "${with_chisel}" -eq 1 ]]; then
+    say "building Verilator bench model (explicit -O3)"
+    mapfile -t vl_sources < <(find "${vl_dir}" -maxdepth 1 -name '*.v' | sort)
+    pyc_verilator_build "${vl_mdir}" TestHarness rocket_bench_vl \
+      "-O3 -DNDEBUG -std=c++17 -I${repo_root}/designs/rocket/tools" "${jobs}" \
+      -I"${tc_root}/include/verilog" "${vl_sources[@]}" \
       "${repo_root}/designs/rocket/tools/tb_rocket_bench.cpp" \
-      -CFLAGS "-O3 -DNDEBUG -std=c++17 -I${repo_root}/designs/rocket/tools" \
-      -o rocket_bench_vl ) || emit_fail "Verilator bench build failed"
+      || { tail -n 30 "${vl_mdir}/verilator-build.log" >&2; emit_fail "Verilator bench build failed"; }
+  else
+    say "building Verilator bench model"
+    ( cd "${vl_dir}" && "${VERILATOR:-verilator}" --cc --exe --build \
+        -Wno-fatal ${verilator_opt} -j "${jobs}" --Mdir "${vl_mdir}" --top-module TestHarness \
+        -I"${tc_root}/include/verilog" *.v \
+        "${repo_root}/designs/rocket/tools/tb_rocket_bench.cpp" \
+        -CFLAGS "-O3 -DNDEBUG -std=c++17 -I${repo_root}/designs/rocket/tools" \
+        -o rocket_bench_vl ) || emit_fail "Verilator bench build failed"
+  fi
+fi
+
+chisel_exe=""
+chisel_rc=0
+if [[ "${with_chisel}" -eq 1 ]]; then
+  say "building Chisel/firtool Verilator bench model"
+  if "${repo_root}/flows/scripts/build_rocket_chisel.sh" \
+      --out-dir "${rocket_out}" \
+      --bench-fir "${rocket_out}/bench/TestHarness.bench.fir"; then
+    chisel_exe="${rocket_out}/chisel/obj/rocket_bench_chisel_vl"
+  else
+    pyc_emit_result "${bench}" verilator_chisel fail "" "" "" "chisel_model_build_failed" false 0
+    chisel_rc=1
+  fi
 fi
 
 # The outer timeout is only a safety net; the driver/tb exits at its budget.
@@ -197,8 +229,15 @@ run_backend verilator "${out}/logs/${bench}.verilator.log" "${vl_exe}" \
   "${img}" "${max_cycles}" "${bench}"
 vl_rc=$?
 
-if [[ "${cpp_rc}" -eq 1 || "${vl_rc}" -eq 1 ]]; then
-  pyc_warn "${bench} case failed (cpp rc=${cpp_rc}, verilator rc=${vl_rc})"
+if [[ "${with_chisel}" -eq 1 && -n "${chisel_exe}" ]]; then
+  say "running ${bench} Chisel Verilator (budget=${budget_ms}ms, outer=${outer_timeout}s)"
+  run_backend verilator_chisel "${out}/logs/${bench}.verilator_chisel.log" \
+    "${chisel_exe}" "${img}" "${max_cycles}" "${bench}"
+  chisel_rc=$?
+fi
+
+if [[ "${cpp_rc}" -eq 1 || "${vl_rc}" -eq 1 || "${chisel_rc}" -eq 1 ]]; then
+  pyc_warn "${bench} case failed (cpp rc=${cpp_rc}, verilator rc=${vl_rc}, chisel rc=${chisel_rc})"
   exit 1
 fi
 exit 0

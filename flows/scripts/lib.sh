@@ -197,6 +197,39 @@ pyc_out_root() {
   echo "${PYC_ROOT_DIR}/.pycircuit_out"
 }
 
+# Copy TestHarness.fir with the BootROM reset vector retargeted so a direct-load
+# bench image can boot without the debug transport.
+rocket_bench_fir() {
+  local src="$1" dst="$2" boot_vector="${3:-80000000}"
+  [[ -s "${src}" ]] || return 1
+  python3 - "${src}" "${dst}" "UInt<17>(0h10040)" "UInt<32>(0h${boot_vector})" <<'PY'
+import sys
+src, dst, old, new = sys.argv[1:5]
+text = open(src, encoding="utf-8").read()
+n = text.count(old)
+if n != 1:
+    sys.exit(f"boot-vector retarget: expected 1 match for {old}, got {n}")
+open(dst, "w", encoding="utf-8").write(text.replace(old, new))
+PY
+}
+
+# Build a Verilator model executable with one explicit -O3 policy shared by
+# the pyCircuit and Chisel backends. Extra arguments are passed to verilator.
+# usage: pyc_verilator_build <mdir> <top> <out_name> <cflags> <jobs> ...
+pyc_verilator_build() {
+  local mdir="$1" top="$2" out_name="$3" cflags="$4" jobs="$5"
+  shift 5
+  local verilator="${VERILATOR:-verilator}"
+  local log="${mdir}/verilator-build.log"
+  mkdir -p "${mdir}"
+  rm -f "${mdir}/${out_name}"
+  "${verilator}" --cc --exe -Wno-fatal -O3 -j "${jobs}" --Mdir "${mdir}" \
+    --top-module "${top}" -o "${out_name}" -CFLAGS "${cflags}" "$@" > "${log}" 2>&1 || return 1
+  make -C "${mdir}" -f "V${top}.mk" -j "${jobs}" \
+    OPT_FAST=-O3 OPT_SLOW=-O3 OPT_GLOBAL=-O3 >> "${log}" 2>&1 || return 1
+  [[ -x "${mdir}/${out_name}" ]]
+}
+
 # Emit one AUTO_PERF_RESULT line with the program-runner contract fields plus
 # the budget report fields. Empty numeric arguments become JSON null.
 pyc_emit_result() {
@@ -264,4 +297,3 @@ pyc_build_model() {
       --out-dir "${out_dir}" --target cpp --jobs "${jobs}" --logic-depth "${logic_depth}" || return 1
   echo "${out_dir}/device/cpp"
 }
-

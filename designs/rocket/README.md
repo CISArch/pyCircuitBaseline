@@ -12,6 +12,11 @@ TestHarness.fir   sha256 b5b2d03f…（见 spec.json）
         │  python3.11 -m fir2pyc.cli emit --top TestHarness
         ▼
 pyc textual MLIR → pyc-opt 检查 → pycc → C++ / Verilog
+
+TestHarness.bench.fir
+        │  firtool 1.62.0（--format=fir --disable-all-randomization --strip-debug-info）
+        ▼
+TestHarness.v（Chisel 参考）→ Verilator（只公开数据/MMIO 两个 Memory 数组）
 ```
 
 **当前状态（P3，生成流水线已落地）**：`flows/scripts/build_rocket.sh` 按
@@ -32,6 +37,29 @@ pyc textual MLIR → pyc-opt 检查 → pycc → C++ / Verilog
   驱动 `tools/driver_dtm.cpp` 走纯 DMI 装载（preload 传 `{nullptr,nullptr}`），
   入口 `flows/scripts/run_rocket_dtm_dhrystone.sh`（需 `PYC_FESVR_INC` 与
   `PYC_FESVR_LIBDIR`）。
+
+## Chisel/firtool 参考后端
+
+第三条对比路径用 firtool 1.62.0 把同一份 bench `.fir` 直接生成为单文件
+`TestHarness.v`，再由 Verilator 生成 C++ 仿真模型，与上述 pyc C++ / pyc
+Verilator 共用同一套镜像、sentinel 协议和 `CaseBudget` 计时：
+
+- 生成与编译：`flows/scripts/build_rocket_chisel.sh`（调用
+  `third_party/rocketchip/scripts/verilog.sh`；只给数据 RAM `Memory[0:33554431]`
+  和 MMIO RAM `Memory[0:511]` 加 `/*verilator public_flat_rw*/`，显式
+  `OPT_FAST/OPT_SLOW/OPT_GLOBAL=-O3`，产物缓存在 `.pycircuit_out/rocket/chisel/`）。
+- 测试台：`tools/tb_rocket_bench_chisel.cpp`（Chisel 顶层只有 `clock/reset`，
+  内存为单张 64 位 `Memory`，按字节 o 落在 `Memory[o>>3]` 的 `[8*(o&7)+:8]` 访问）。
+- 黑盒：`tools/SimDTM.v` 复用，`tools/chisel/EICG_wrapper.v`、
+  `tools/chisel/plusarg_reader.v` 来自固定 rocket-chip 版本的 resources，
+  `tools/chisel/dpi_stub.cc` 提供空闲 DTM 的 DPI 实现；编译时加
+  `+define+PRINTF_COND=0` 关闭逐指令 trace。
+- `flows/scripts/run_rocket_bench_case.sh --with-chisel` 会在原有两后端后追加
+  `backend=verilator_chisel` 的 `AUTO_PERF_RESULT`；默认不带旗标时行为不变。
+- 六条 case 三路对比：`flows/scripts/run_rocket_bench_compare.sh` 汇总输出逐
+  case 的 cycles、cycles/s 与比值（pyc Verilator / Chisel Verilator、pyc C++ /
+  pyc Verilator、pyc C++ / Chisel Verilator），结果写到
+  `.pycircuit_out/rocket/compare/`。
 
 `designs/rocket_hand/` 是从 pyCircuit 分离出来的手写实现（单周期
 RV64IMA+Zicsr），保留作对照与既有 `flows/scripts/*.sh` 入口。
@@ -57,8 +85,14 @@ export FIRTOOL=/path/to/firtool-1.62.0/bin/firtool
 flows/scripts/build_rocket.sh --variant bench
 flows/scripts/build_rocket.sh --variant dtm
 
-# 五条 RV64 bench：C++ 与 Verilator 都由存储器 sentinel 判停
+# 六条 RV64 bench（dhrystone/coremark/mm/multiply/qsort/median）：C++ 与 Verilator 都由存储器 sentinel 判停
 flows/scripts/run_rocket_bench_case.sh --bench median
+
+# 追加 Chisel/firtool Verilator 参考后端
+flows/scripts/run_rocket_bench_case.sh --bench median --with-chisel
+
+# 六条 case 三路对比
+flows/scripts/run_rocket_bench_compare.sh --repeat 3
 
 # Dhrystone 走 dtm/DMI 路径（结果块与 mcycle/minstret 经 HTIF 收尾）
 PYC_FESVR_INC=<riscv-local/include> PYC_FESVR_LIBDIR=<dir with libfesvr.a> \

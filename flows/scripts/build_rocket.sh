@@ -146,16 +146,7 @@ mkdir -p "${vdir}"
 emit_fir="${fir}"
 if [[ -n "${boot_vector}" ]]; then
   emit_fir="${vdir}/TestHarness.${variant}.fir"
-  python3 - "${fir}" "${emit_fir}" "UInt<17>(0h10040)" "UInt<32>(0h${boot_vector})" <<'PY'
-import sys
-src, dst, old, new = sys.argv[1:5]
-text = open(src, encoding="utf-8").read()
-n = text.count(old)
-if n != 1:
-    sys.exit(f"boot-vector retarget: expected 1 match for {old}, got {n}")
-open(dst, "w", encoding="utf-8").write(text.replace(old, new))
-PY
-  [[ $? -eq 0 ]] || pyc_die "boot-vector retarget failed"
+  rocket_bench_fir "${fir}" "${emit_fir}" "${boot_vector}" || pyc_die "boot-vector retarget failed"
 fi
 key="$(printf '%s\n' "$(sha256sum "${emit_fir}" | cut -d' ' -f1)" "${variant}" "${top}" "${mem_cap}" "${logic_depth}" \
   "$(toolchain_key)" "${emit_args[*]}" | sha256sum | cut -d' ' -f1)"
