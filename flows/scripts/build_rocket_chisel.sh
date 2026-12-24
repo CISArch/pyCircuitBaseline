@@ -72,7 +72,7 @@ else
       if [[ -n "${cand}" && -s "${cand}" ]]; then base_fir="${cand}"; break; fi
     done
     [[ -n "${base_fir}" ]] || pyc_die "no TestHarness.fir found; pass --bench-fir or set ROCKET_FIR"
-    spec_json="${PYC_ROOT_DIR}/designs/rocket/spec.json"
+    spec_json="${ROCKET_SPEC:-${PYC_ROOT_DIR}/designs/rocket/spec.json}"
     if [[ -f "${spec_json}" ]]; then
       expected_sha="$(python3 - "${spec_json}" <<'PY'
 import json, sys
