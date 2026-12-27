@@ -18,7 +18,7 @@
 namespace {
 
 using pyc::gen::TestHarness;
-using Lane = pyc::cpp::pycSyncMemNM<25, 8, 33554432, 1, 1, true>;
+using Lane = pyc::cpp::pycSyncMemNM<25, 8, 33554432, 1, 1, false>;
 
 constexpr unsigned long long kBase = 0x80000000ull;
 constexpr unsigned long long kHaltOk = 0x80007F00ull;
@@ -29,7 +29,7 @@ constexpr unsigned long long kMmioBase = 0x60000000ull;
 constexpr unsigned long long kVerdictOff = 0x100ull;
 
 Lane *g_lanes[8] = {};
-pyc::cpp::pycSyncMemNM<9, 8, 512, 1, 1, true> *g_mmio[8] = {};
+pyc::cpp::pycSyncMemNM<9, 8, 512, 1, 1, false> *g_mmio[8] = {};
 
 Lane *lane_of(unsigned long long off) { return g_lanes[7 - (off & 7u)]; }
 unsigned char peek8(unsigned long long off) {
@@ -92,7 +92,7 @@ int main(int argc, char **argv) {
       dut.AXI4RAM_rst_i1_mem_7,
       dut.AXI4RAM_rst_i1_mem_8,
   };
-  pyc::cpp::pycSyncMemNM<9, 8, 512, 1, 1, true> *ms[8] = {
+  pyc::cpp::pycSyncMemNM<9, 8, 512, 1, 1, false> *ms[8] = {
       dut.AXI4RAM_1_rst_i1_mem_1,
       dut.AXI4RAM_1_rst_i1_mem_2,
       dut.AXI4RAM_1_rst_i1_mem_3,

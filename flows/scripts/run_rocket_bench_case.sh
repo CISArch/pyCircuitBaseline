@@ -39,7 +39,7 @@ done
 
 pyc_find_pycc
 repo_root="${PYC_ROOT_DIR}"
-bench_root="${repo_root}/third_party/benchmarks"
+bench_root="${repo_root}/workload/benchmarks"
 max_cycles="${max_cycles:-${PYC_OPT_RUN_MAX_CYCLES:-100000000}}"
 # CoreMark iteration count; sized for the per-backend C++ time budget.
 iterations="${PYC_OPT_BENCH_ITERATIONS:-4}"
@@ -50,7 +50,7 @@ outer_timeout="${PYC_CASE_OUTER_TIMEOUT_S:-90}"
 budget_ms="${PYC_CASE_BUDGET_MS:-60000}"
 warmup_ms="${PYC_CASE_WARMUP_MS:-5000}"
 
-out="$(pyc_out_root)/baselines/soc_vn_case"
+out="$(pyc_out_root)/baselines/rocket_bench_case"
 rocket_out="$(pyc_out_root)/rocket"
 logic_depth="${PYC_OPT_LOGIC_DEPTH:-4096}"
 verilator_opt="${PYC_OPT_VERILATOR_OPT:--O3}"
@@ -95,7 +95,7 @@ open(path, "w").write(text)
 PY
 }
 
-# Canonical benchmark image from third_party/benchmarks; the same image is
+# Canonical benchmark image from workload/benchmarks; the same image is
 # consumed by both backends. median is compiled here so MEDIAN_REPEAT is a
 # parameter instead of a source edit.
 img_dir="${out}/bench"

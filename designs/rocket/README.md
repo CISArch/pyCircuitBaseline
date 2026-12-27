@@ -1,11 +1,11 @@
 # designs/rocket — fir2pyc 生成入口
 
 本目录**不是手写设计**。rocketchip 的 pyCircuit 设计由
-[`fir2pyc`](../../third_party/fir2pyc) 从
-[`third_party/rocketchip`](../../third_party/rocketchip) 生成：
+[`fir2pyc`](../../flows/fir2pyc) 从
+[`designs/rocket/rocketchip`](../../designs/rocket/rocketchip) 生成：
 
 ```
-third_party/rocketchip  (Chisel → FIRRTL 3.3.0 生成入口, git submodule)
+designs/rocket/rocketchip  (Chisel → FIRRTL 3.3.0 生成入口, git submodule)
         │  scripts/elaborate.sh
         ▼
 TestHarness.fir   sha256 b5b2d03f…（见 spec.json）
@@ -45,7 +45,7 @@ TestHarness.v（Chisel 参考）→ Verilator（只公开数据/MMIO 两个 Memo
 Verilator 共用同一套镜像、sentinel 协议和 `CaseBudget` 计时：
 
 - 生成与编译：`flows/scripts/build_rocket_chisel.sh`（调用
-  `third_party/rocketchip/scripts/verilog.sh`；只给数据 RAM `Memory[0:33554431]`
+  `designs/rocket/rocketchip/scripts/verilog.sh`；只给数据 RAM `Memory[0:33554431]`
   和 MMIO RAM `Memory[0:511]` 加 `/*verilator public_flat_rw*/`，显式
   `OPT_FAST/OPT_SLOW/OPT_GLOBAL=-O3`，产物缓存在 `.pycircuit_out/rocket/chisel/`）。
 - 测试台：`tools/tb_rocket_bench_chisel.cpp`（Chisel 顶层只有 `clock/reset`，
@@ -61,8 +61,6 @@ Verilator 共用同一套镜像、sentinel 协议和 `CaseBudget` 计时：
   pyc Verilator、pyc C++ / Chisel Verilator），结果写到
   `.pycircuit_out/rocket/compare/`。
 
-`designs/rocket_hand/` 是从 pyCircuit 分离出来的手写实现（单周期
-RV64IMA+Zicsr），保留作对照与既有 `flows/scripts/*.sh` 入口。
 
 ## 契约
 
@@ -71,7 +69,7 @@ RV64IMA+Zicsr），保留作对照与既有 `flows/scripts/*.sh` 入口。
   按它执行，不一致必须显式失败，不得静默降级。
 - 生成产物（`.fir` / `.mlir` / C++ / Verilog）**不入库**；
   只有 spec 与指纹入库。
-- 本目录**禁止手写设计模块**：手写实现只存在于 `designs/rocket_hand/`。
+- 本目录**禁止手写设计模块**：rocketchip 的设计只能由 fir2pyc 生成。
 
 ## 入口
 
@@ -104,4 +102,4 @@ Verilator 侧用 `--public-flat-rw` 的层次名直接读写存储器，不加�
 `TestHarness__DOT__AXI4RAM_1_rst_i1_mem_{1..8}__DOT__mem`（MMIO）。
 
 `ROCKETCHIP_DIR` 可指向已存在的 rocket-chip checkout 以跳过 clone
-（默认 `third_party/rocketchip/.work/rocket-chip`）。
+（默认 `designs/rocket/rocketchip/.work/rocket-chip`）。

@@ -48,12 +48,12 @@ fi
 verilator="${VERILATOR:-verilator}"
 command -v "${verilator}" >/dev/null 2>&1 || pyc_die "missing verilator"
 
-rc_dir="${PYC_ROOT_DIR}/third_party/rocketchip"
+rc_dir="${PYC_ROOT_DIR}/designs/rocket/rocketchip"
 verilog_script="${rc_dir}/scripts/verilog.sh"
 tools_dir="${PYC_ROOT_DIR}/designs/rocket/tools"
 chisel_tools="${tools_dir}/chisel"
 tb="${tools_dir}/tb_rocket_bench_chisel.cpp"
-[[ -f "${verilog_script}" ]] || pyc_die "missing ${verilog_script} (update third_party/rocketchip submodule)"
+[[ -f "${verilog_script}" ]] || pyc_die "missing ${verilog_script} (update designs/rocket/rocketchip submodule)"
 for f in "${tb}" "${tools_dir}/SimDTM.v" "${chisel_tools}/EICG_wrapper.v" \
          "${chisel_tools}/plusarg_reader.v" "${chisel_tools}/dpi_stub.cc"; do
   [[ -f "${f}" ]] || pyc_die "missing ${f}"

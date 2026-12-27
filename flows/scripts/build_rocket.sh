@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Generate the pyCircuit model for the rocketchip TestHarness.
 #
-#   third_party/rocketchip  --scripts/elaborate.sh-->  TestHarness.fir
-#   third_party/fir2pyc     --emit------------------->  pyc textual MLIR
+#   designs/rocket/rocketchip  --scripts/elaborate.sh-->  TestHarness.fir
+#   flows/fir2pyc     --emit------------------->  pyc textual MLIR
 #   pyc-opt checks                                    (clock domains, comb cycles)
 #   pycc --emit=verilog --flatten                     Verilog
 #   pycc --emit=cpp                                   C++ model
@@ -25,7 +25,7 @@ usage: build_rocket.sh [--variant bench|dtm] [--out-dir DIR] [--force]
   --boot-vector  reset-vector override (default: bench 80000000, dtm none)
 env:
   ROCKETCHIP_DIR       upstream rocket-chip checkout used by elaborate.sh
-                       (default: third_party/rocketchip/.work/rocket-chip)
+                       (default: designs/rocket/rocketchip/.work/rocket-chip)
   FIRTOOL              CIRCT firtool 1.62.0 binary (required by fir2pyc)
   ROCKET_FIR           prebuilt TestHarness.fir; skips elaborate (no JVM needed)
   PYC_OPT_LOGIC_DEPTH  pycc --logic-depth (default 4096)
@@ -58,8 +58,8 @@ pyc_find_pycc
 repo_root="${PYC_ROOT_DIR}"
 rocket_dir="${repo_root}/designs/rocket"
 spec_json="${rocket_dir}/spec.json"
-rc_dir="${repo_root}/third_party/rocketchip"
-f2p_dir="${repo_root}/third_party/fir2pyc"
+rc_dir="${repo_root}/designs/rocket/rocketchip"
+f2p_dir="${repo_root}/flows/fir2pyc"
 logic_depth="${PYC_OPT_LOGIC_DEPTH:-4096}"
 out="${out:-$(pyc_out_root)/rocket}"
 mkdir -p "${out}"
