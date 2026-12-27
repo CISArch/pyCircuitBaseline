@@ -87,8 +87,7 @@ mem_cap="$(spec_field fir2pyc.commonParams.--mem-reg-bank-cap)"
 
 toolchain_key() {
   {
-    "${PYCC}" --version 2>&1 | sed -n '1,3p'
-    "${pyc_opt}" --version 2>&1 | sed -n '1,3p'
+    sha256sum "${PYCC}" "${pyc_opt}" | awk '{print $1}'
     "${FIRTOOL}" --version 2>&1 | sed -n '1,2p'
     python3.11 --version 2>&1
   } | tr '\n' ' '

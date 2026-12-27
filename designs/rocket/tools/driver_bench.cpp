@@ -111,27 +111,9 @@ int main(int argc, char **argv) {
   install_verdict_stub(kHaltOk, 1);
   install_verdict_stub(kHaltFail, 2);
 
-  auto posedge = [&] {
-    dut.eval();
-    dut.clock = pyc::cpp::Wire<1>(1);
-    dut.pyc_clk = pyc::cpp::Wire<1>(1);
-    dut.tick_sample();
-    dut.tick_commit();
-    dut.eval();
-  };
-  auto negedge = [&] {
-    dut.clock = pyc::cpp::Wire<1>(0);
-    dut.pyc_clk = pyc::cpp::Wire<1>(0);
-    dut.tick_sample();
-    dut.tick_commit();
-    dut.eval();
-  };
-
-  dut.clock = pyc::cpp::Wire<1>(0);
-  dut.pyc_clk = pyc::cpp::Wire<1>(0);
   dut.reset = pyc::cpp::Wire<1>(1);
   dut.pyc_rst = pyc::cpp::Wire<1>(1);
-  for (int i = 0; i < 16; ++i) { posedge(); negedge(); }
+  for (int i = 0; i < 16; ++i) dut.step();
   dut.reset = pyc::cpp::Wire<1>(0);
   dut.pyc_rst = pyc::cpp::Wire<1>(0);
 
@@ -141,14 +123,13 @@ int main(int argc, char **argv) {
   int verdict_word = 0;
   bool budget_exhausted = false;
   for (; cycles < max_cycles; ++cycles) {
-    posedge();
+    dut.step();
     unsigned long long voff = kVerdictOff;
     unsigned w = 0;
     for (int i = 3; i >= 0; --i)
       w = (w << 8) | static_cast<unsigned char>(g_mmio[7 - ((voff + i) & 7u)]->peekEntry((voff + i) >> 3));
     verdict_word = static_cast<int>(w);
     if (verdict_word == 1 || verdict_word == 2) break;
-    negedge();
     if ((cycles & 255) == 0 && budget.tick(cycles)) {
       budget_exhausted = true;
       break;

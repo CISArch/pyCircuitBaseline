@@ -104,16 +104,8 @@ int main(int argc, char **argv) {
     std::printf("readback: %s (%d mismatches)\n", bad == 0 ? "OK" : "BAD", bad);
   }
 
-  // Generated code detects clock edges; eval refreshes outputs after posedge commit.
   const auto cycle = [&]() {
-    dut.eval();
-    dut.clock = pyc::cpp::Wire<1>(1);
-    dut.tick_sample();
-    dut.commit();
-    dut.eval();
-    dut.clock = pyc::cpp::Wire<1>(0);
-    dut.tick_sample();
-    dut.commit();
+    dut.step();
   };
 
   dut.reset = pyc::cpp::Wire<1>(1);
