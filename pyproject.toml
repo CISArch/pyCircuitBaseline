@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pyCircuitBaseline"
 version = "0.1.0"
-description = "Standalone RISC-V CPU performance baseline library (Ibex-small / Ibex-maxperf / CV32E40P) extracted from pyCircuit riscv_cpu_demo_impl."
+description = "Standalone pyCircuit CPU baseline library (rocketchip / boom / rv32 benchmarks)."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "See upstream pyCircuit LICENSE" }
@@ -15,7 +15,7 @@ dependencies = []
 
 [tool.setuptools]
 # Map the `baselines` import name onto `designs/baselines/`, so
-#   import baselines  /  from baselines.ibex_small import build
+#   import baselines  /  from baselines.<core> import build
 # work after `pip install .` without exposing the `designs` directory name.
 package-dir = { "baselines" = "designs/baselines" }
 

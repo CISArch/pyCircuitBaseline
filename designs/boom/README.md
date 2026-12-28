@@ -12,10 +12,10 @@ fir2pyc and lowered by pycc to Verilog / C++.
 | `programs/dhrystone.img` | RV64 bare-metal Dhrystone image (tohost @ 0x1000) |
 | `tb/tb_boom_dhry.v` | testbench: preloads the image, releases reset after 20 cycles, halts on PC stability, prints `VERDICT ... tohost=...` |
 | `tools/driver_boom_dhry.cpp` | C++ driver for the generated C++ model |
+| `patches/boom-v2-wake-graph-holes.patch` | compiler patch frozen from the ext-module-v2 pycc: wake edges for implicit external SSA captures in `CombDepGraph.cpp`, retime disabled in `StateOptimizePass.cpp` (see "Toolchain ruling" in `docs/baselines/boom.md`) |
 
-Pipeline entry: `make boom-dhry` -> `flows/scripts/run_boom_dhry.sh`
-(fir -> MLIR -> C++ -> g++ -> run). Full toolchain notes and pitfalls:
-`docs/baselines/boom.md`.
+该设计的一条龙流程脚本（`run_boom_dhry.sh`）已移除，依赖的 ext-module-v2 pycc 不再存在；
+工具链裁定与已知问题见 `docs/baselines/boom.md`。
 
 ## Model status
 
@@ -72,4 +72,3 @@ verilator --cc --exe --build -j 4 --top-module tb_Boom -Wno-fatal --timing --mai
 The imported model reproduces the expected halt PCs for `t3`/`c1`/`c2`/`m2`;
 `tcsr` (and Dhrystone, which contains the same CSR write) stops early — the
 flush redirect resolves to `0x4` instead of the instruction after the CSR.
-

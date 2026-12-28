@@ -10,3 +10,11 @@ dist/
 temp/
 .venv/
 *.egg-info/
+
+# Two-stage PGO artifacts (machine and path specific)
+*.gcda
+*.gcno
+*.profdata
+pgo-data/
+
+.vscode/

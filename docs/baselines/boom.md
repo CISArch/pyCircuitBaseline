@@ -13,8 +13,10 @@ pyCircuit MLIR with fir2pyc. Pipeline (four steps, driven by
    `--stub-oversized-mems`, so the AXI4RAM maps to real `pyc.byte_mem`
    (8 lanes x 32Mi bytes per lane; a stubbed memory would read 0 and never
    boot).
-2. **pycc** — `--emit=cpp --logic-depth 1024` (plus `--state-loop=false`,
-   the flow default) to a single-TU generated C++ file.
+2. **pycc** — `--emit=cpp --flatten --logic-depth 1024` (plus
+   `--state-loop=false`, the flow default) to a single-TU generated C++
+   file; `--flatten` inlines all module instances so storage and port
+   symbols sit directly on the top struct.
 3. **g++** — `-O1/-O3 -std=c++20 -ftemplate-depth=4096 -I <v2>/runtime`,
    co-compiling `<v2>/runtime/cpp/pyc_runtime.cpp` (the runtime is
    header-only; no `libpyc4_runtime.a` is linked).
@@ -25,8 +27,12 @@ pyCircuit MLIR with fir2pyc. Pipeline (four steps, driven by
 Toolchain ruling: the only all-green pycc for this design is the
 `pyCircuit-ext-module-v2/build/bin` tree (ext-module feature branch; its
 uncommitted fixes are frozen as the reference patch
-`compiler-deps/boom-v2-wake-graph-holes.patch`). The dev-tree toolchain
-rejects the pass pipeline (evidence in `designs/boom/out/BUILD_LOG.md`).
+`designs/boom/patches/boom-v2-wake-graph-holes.patch`). The patch adds wake
+edges for implicit external SSA captures in `CombDepGraph.cpp` and disables
+`runRetimePipelines` in `StateOptimizePass.cpp`. It no longer applies cleanly
+to the ext-module tip (`git apply --check` fails at `StateOptimizePass.cpp:51`
+on 2402f5c5, checked 2026-12-25) and has to be merged by hand. The dev-tree
+toolchain rejects the pass pipeline (evidence in `designs/boom/out/BUILD_LOG.md`).
 
 Known product pitfalls (both handled inside `run_boom_dhry.sh`):
 
@@ -79,6 +85,8 @@ run (default `STATE_LOOP_FLAG=--state-loop=false` variant).
   wraps it.
 - `designs/boom/tools/driver_boom_dhry.cpp` — C++ driver (single-TU build
   over the generated cpp via `BOOM_GEN_INCLUDE`).
+- `designs/boom/patches/boom-v2-wake-graph-holes.patch` — pinned toolchain
+  patch (see "Toolchain ruling").
 - `designs/boom/out/BUILD_LOG.md` — per-step build evidence (timings, RSS,
   header/library rulings).
 
@@ -119,4 +127,3 @@ at `0x80000040` instead of running to completion.
 
 **Reference behaviour** (firtool netlist, same image): `done=1`, 142934 cycles,
 halt at `0x80001634`.
-

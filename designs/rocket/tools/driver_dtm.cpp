@@ -20,23 +20,11 @@ int main(int argc, char **argv) {
 
   TestHarness dut;
   auto cycle = [&] {
-    dut.eval();
-    dut.clock = pyc::cpp::Wire<1>(1);
-    dut.pyc_clk = pyc::cpp::Wire<1>(1);
-    dut.tick_sample();
-    dut.tick_commit();
-    dut.eval();
-    dut.clock = pyc::cpp::Wire<1>(0);
-    dut.pyc_clk = pyc::cpp::Wire<1>(0);
-    dut.tick_sample();
-    dut.tick_commit();
-    dut.eval();
+    dut.step();
   };
 
   simdtm_start(2, host_argv, {nullptr, nullptr});
 
-  dut.clock = pyc::cpp::Wire<1>(0);
-  dut.pyc_clk = pyc::cpp::Wire<1>(0);
   dut.reset = pyc::cpp::Wire<1>(1);
   dut.pyc_rst = pyc::cpp::Wire<1>(1);
   for (int i = 0; i < 16; ++i) cycle();

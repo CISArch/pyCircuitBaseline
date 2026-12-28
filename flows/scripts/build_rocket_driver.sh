@@ -23,7 +23,7 @@ if [[ "${mode}" == "dtm" ]]; then
   extra_flags+=" -I${PYC_FESVR_INC}"
   link_flags="-L${PYC_FESVR_LIBDIR} -lfesvr"
 fi
-jobs="${PYC_OPT_BUILD_JOBS:-${PYC_SIM_JOBS:-8}}"
+jobs="${PYC_OPT_BUILD_JOBS:-$(nproc)}"
 cxx_opt="${PYC_OPT_CXX_OPT:--O3} -DNDEBUG"
 
 pyc_find_pycc
@@ -38,6 +38,7 @@ done
 [[ -d "${model_dir}" ]] || pyc_die "model dir not found: ${model_dir}"
 
 obj_dir="$(dirname -- "${out_bin}")/obj"
+ccache_bin="$(command -v ccache || true)"
 if [[ -x "${out_bin}" && -z "$(find "${model_dir}" -maxdepth 1 -name '*.cpp' -newer "${out_bin}" -print -quit)" && "${src}" -ot "${out_bin}" ]]; then
   [[ -z "${extra_src}" || "${extra_src}" -ot "${out_bin}" ]] && exit 0
 fi
@@ -45,11 +46,11 @@ fi
 mkdir -p "${obj_dir}"
 compile_one() {
   local f="$1"
-  g++ -std=c++20 ${cxx_opt} -I"${tc_include}" -I"${model_dir}" ${extra_flags} -c "${f}" -o "${obj_dir}/$(basename -- "${f}").o" \
+  ${ccache_bin:+"${ccache_bin}"} g++ -std=c++20 ${cxx_opt} -I"${tc_include}" -I"${model_dir}" ${extra_flags} -c "${f}" -o "${obj_dir}/$(basename -- "${f}").o" \
     2> "${obj_dir}/$(basename -- "${f}").log" || { echo "FAIL ${f}" >&2; tail -n 5 "${obj_dir}/$(basename -- "${f}").log" >&2; }
 }
 export -f compile_one
-export tc_include model_dir obj_dir cxx_opt extra_flags
+export tc_include model_dir obj_dir cxx_opt extra_flags ccache_bin
 
 find "${model_dir}" -maxdepth 1 -name '*.cpp' -print0 | xargs -0 -P "${jobs}" -n 1 bash -c 'compile_one "$1"' _
 compile_one "${src}"

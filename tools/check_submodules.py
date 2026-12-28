@@ -2,7 +2,7 @@
 """子模块一致性 + 环境自检（结构改造 P2 引入）。
 
 校验项
-  1. .gitmodules 声明了 third_party/ 下的三个子模块（fir2pyc / rocketchip / benchmarks）
+  1. .gitmodules 声明了三个子模块（flows/fir2pyc / designs/rocket/rocketchip / workload/benchmarks）
   2. 子模块已初始化：目录存在且非空
   3. gitlink（index 中 mode 160000 的 commit）与子模块工作树 HEAD 一致
   4. gitlink 与 .gitmodules 声明分支的远端尖端一致（无网络时降级为告警）
@@ -21,9 +21,9 @@ import sys
 from pathlib import Path
 
 EXPECTED_SUBMODULES = (
-    ("third_party/fir2pyc", "main"),
-    ("third_party/rocketchip", "main"),
-    ("third_party/benchmarks", "master"),
+    ("flows/fir2pyc", "main"),
+    ("designs/rocket/rocketchip", "main"),
+    ("workload/benchmarks", "master"),
 )
 EXPECTED_FIRTOOL = "1.62.0"
 EXPECTED_PYTHON = "python3.11"
@@ -178,9 +178,14 @@ def check_env() -> list[str]:
     if py311:
         rc, out = run([py311, "--version"])
         print(f"ok   {EXPECTED_PYTHON}: {out.strip() or 'found'}")
-        rc, out = run([py311, "-c", "import circt; print(circt.__version__)"], timeout=20)
-        if rc == 0:
+        rc, out = run(
+            [py311, "-c", "import importlib.metadata as m; print(m.version('circt'))"],
+            timeout=20)
+        if rc == 0 and out.strip() == EXPECTED_FIRTOOL:
             print(f"ok   circt (py3.11): {out.strip()}")
+        elif rc == 0:
+            warn.append(f"circt 版本 {out.strip()}，期望 {EXPECTED_FIRTOOL}")
+            print(f"WARN circt (py3.11): {out.strip()}（期望 {EXPECTED_FIRTOOL}）")
         else:
             warn.append("python3.11 中 import circt 失败（fir2pyc 需要 circt 1.62.0）")
             print("WARN circt (py3.11): 未安装")
@@ -201,12 +206,14 @@ def check_env() -> list[str]:
     if firtool_bin and Path(firtool_bin).is_file():
         rc, out = run([firtool_bin, "--version"], timeout=20)
         text = out.strip()
-        version = text.splitlines()[0].strip() if text else ""
-        if rc == 0 and EXPECTED_FIRTOOL in version:
+        version = next(
+            (ln.strip() for ln in text.splitlines() if "firtool-" in ln), "")
+        if rc == 0 and f"firtool-{EXPECTED_FIRTOOL}" in version:
             print(f"ok   firtool: {version}")
         else:
-            warn.append(f"firtool 版本 {version or '未知'}，期望 {EXPECTED_FIRTOOL}")
-            print(f"WARN firtool: {version or '未知'}（期望 {EXPECTED_FIRTOOL}）")
+            shown = version or (text.splitlines()[0].strip() if text else "")
+            warn.append(f"firtool 版本 {shown or '未知'}，期望 {EXPECTED_FIRTOOL}")
+            print(f"WARN firtool: {shown or '未知'}（期望 {EXPECTED_FIRTOOL}）")
     else:
         print("WARN firtool: 可执行文件未找到")
     return warn
@@ -214,7 +221,7 @@ def check_env() -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="校验 third_party/ 子模块一致性与环境（python3.11 / FIRTOOL 1.62.0）",
+        description="校验子模块一致性与环境（python3.11 / FIRTOOL 1.62.0）",
     )
     ap.add_argument("--repo", default=None, help="仓库根（默认自动探测）")
     ap.add_argument("--no-remote", action="store_true",

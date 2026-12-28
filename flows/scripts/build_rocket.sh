@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Generate the pyCircuit model for the rocketchip TestHarness.
 #
-#   third_party/rocketchip  --scripts/elaborate.sh-->  TestHarness.fir
-#   third_party/fir2pyc     --emit------------------->  pyc textual MLIR
+#   designs/rocket/rocketchip  --scripts/elaborate.sh-->  TestHarness.fir
+#   flows/fir2pyc     --emit------------------->  pyc textual MLIR
 #   pyc-opt checks                                    (clock domains, comb cycles)
 #   pycc --emit=verilog --flatten                     Verilog
 #   pycc --emit=cpp                                   C++ model
@@ -25,10 +25,12 @@ usage: build_rocket.sh [--variant bench|dtm] [--out-dir DIR] [--force]
   --boot-vector  reset-vector override (default: bench 80000000, dtm none)
 env:
   ROCKETCHIP_DIR       upstream rocket-chip checkout used by elaborate.sh
-                       (default: third_party/rocketchip/.work/rocket-chip)
+                       (default: designs/rocket/rocketchip/.work/rocket-chip)
   FIRTOOL              CIRCT firtool 1.62.0 binary (required by fir2pyc)
   ROCKET_FIR           prebuilt TestHarness.fir; skips elaborate (no JVM needed)
   PYC_OPT_LOGIC_DEPTH  pycc --logic-depth (default 4096)
+  PYC_DUMP_PASS_IR     optional dir; the cpp emit keeps one IR snapshot per
+                       pass under <dir>/cpp (PYC_DUMP_PASS_IR_PHASE / _MAX_LINES)
 EOF
 }
 
@@ -56,8 +58,8 @@ pyc_find_pycc
 repo_root="${PYC_ROOT_DIR}"
 rocket_dir="${repo_root}/designs/rocket"
 spec_json="${rocket_dir}/spec.json"
-rc_dir="${repo_root}/third_party/rocketchip"
-f2p_dir="${repo_root}/third_party/fir2pyc"
+rc_dir="${repo_root}/designs/rocket/rocketchip"
+f2p_dir="${repo_root}/flows/fir2pyc"
 logic_depth="${PYC_OPT_LOGIC_DEPTH:-4096}"
 out="${out:-$(pyc_out_root)/rocket}"
 mkdir -p "${out}"
@@ -85,8 +87,7 @@ mem_cap="$(spec_field fir2pyc.commonParams.--mem-reg-bank-cap)"
 
 toolchain_key() {
   {
-    "${PYCC}" --version 2>&1 | sed -n '1,3p'
-    "${pyc_opt}" --version 2>&1 | sed -n '1,3p'
+    sha256sum "${PYCC}" "${pyc_opt}" | awk '{print $1}'
     "${FIRTOOL}" --version 2>&1 | sed -n '1,2p'
     python3.11 --version 2>&1
   } | tr '\n' ' '
@@ -144,16 +145,7 @@ mkdir -p "${vdir}"
 emit_fir="${fir}"
 if [[ -n "${boot_vector}" ]]; then
   emit_fir="${vdir}/TestHarness.${variant}.fir"
-  python3 - "${fir}" "${emit_fir}" "UInt<17>(0h10040)" "UInt<32>(0h${boot_vector})" <<'PY'
-import sys
-src, dst, old, new = sys.argv[1:5]
-text = open(src, encoding="utf-8").read()
-n = text.count(old)
-if n != 1:
-    sys.exit(f"boot-vector retarget: expected 1 match for {old}, got {n}")
-open(dst, "w", encoding="utf-8").write(text.replace(old, new))
-PY
-  [[ $? -eq 0 ]] || pyc_die "boot-vector retarget failed"
+  rocket_bench_fir "${fir}" "${emit_fir}" "${boot_vector}" || pyc_die "boot-vector retarget failed"
 fi
 key="$(printf '%s\n' "$(sha256sum "${emit_fir}" | cut -d' ' -f1)" "${variant}" "${top}" "${mem_cap}" "${logic_depth}" \
   "$(toolchain_key)" "${emit_args[*]}" | sha256sum | cut -d' ' -f1)"
@@ -213,12 +205,29 @@ fi
 
 # ---------------------------------------------------------------- 5. cpp
 cpp_dir="${vdir}/model/device/cpp"
+emit_cpp() {
+  "${PYCC}" "${mlir}" --emit=cpp --flatten --out-dir "${cpp_dir}" --cpp-split=module \
+    --cpp-compile-budget=false --logic-depth="${logic_depth}" "$@"
+}
+# PYC_DUMP_PASS_IR=<dir> keeps one IR snapshot per pass of the cpp emit in <dir>/cpp.
+pass_ir_args=()
+if [[ -n "${PYC_DUMP_PASS_IR:-}" ]]; then
+  mkdir -p "${PYC_DUMP_PASS_IR}/cpp"
+  pass_ir_args=(--dump-pass-ir="${PYC_DUMP_PASS_IR}/cpp"
+    "--dump-pass-ir-phase=${PYC_DUMP_PASS_IR_PHASE:-after}"
+    "--dump-pass-ir-max-lines=${PYC_DUMP_PASS_IR_MAX_LINES:-5000}")
+fi
 if [[ "${force}" -eq 1 ]] || ! stamp "${vdir}/.cpp.key" || ! ls "${cpp_dir}"/*.cpp >/dev/null 2>&1; then
   say "pycc: cpp -> ${cpp_dir}"
   rm -rf "${cpp_dir}"; mkdir -p "${cpp_dir}"
   rm -f "${vdir}/.cpp.key"
-  "${PYCC}" "${mlir}" --emit=cpp --out-dir "${cpp_dir}" --cpp-split=module \
-    --cpp-compile-budget=false --logic-depth="${logic_depth}" || pyc_die "pycc cpp emit failed"
+  if ! emit_cpp ${pass_ir_args[@]+"${pass_ir_args[@]}"}; then
+    # The dump is diagnostics only: it must never fail the emit.
+    [[ ${#pass_ir_args[@]} -eq 0 ]] && pyc_die "pycc cpp emit failed"
+    say "pass IR dump broke the emit; retrying without it"
+    rm -rf "${cpp_dir}"; mkdir -p "${cpp_dir}"
+    emit_cpp || pyc_die "pycc cpp emit failed"
+  fi
   mark "${vdir}/.cpp.key"
 else
   say "cpp: cached (${cpp_dir})"
