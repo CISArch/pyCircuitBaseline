@@ -28,6 +28,8 @@ env:
                        (default: designs/rocket/rocketchip/.work/rocket-chip)
   FIRTOOL              CIRCT firtool 1.62.0 binary (required by fir2pyc)
   ROCKET_FIR           prebuilt TestHarness.fir; skips elaborate (no JVM needed)
+  ROCKET_SPEC          design contract (expected .fir sha256, top, fir2pyc params);
+                       default designs/rocket/spec.json
   PYC_OPT_LOGIC_DEPTH  pycc --logic-depth (default 4096)
   PYC_DUMP_PASS_IR     optional dir; the cpp emit keeps one IR snapshot per
                        pass under <dir>/cpp (PYC_DUMP_PASS_IR_PHASE / _MAX_LINES)
@@ -57,7 +59,7 @@ esac
 pyc_find_pycc
 repo_root="${PYC_ROOT_DIR}"
 rocket_dir="${repo_root}/designs/rocket"
-spec_json="${rocket_dir}/spec.json"
+spec_json="${ROCKET_SPEC:-${rocket_dir}/spec.json}"
 rc_dir="${repo_root}/designs/rocket/rocketchip"
 f2p_dir="${repo_root}/flows/fir2pyc"
 logic_depth="${PYC_OPT_LOGIC_DEPTH:-4096}"

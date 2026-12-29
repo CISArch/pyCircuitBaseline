@@ -199,17 +199,32 @@ pyc_out_root() {
 
 # Copy TestHarness.fir with the BootROM reset vector retargeted so a direct-load
 # bench image can boot without the debug transport.
+#
+# The literal is matched in either spelling and the replacement keeps the
+# spelling of the source: FIRRTL >= 2.4 writes radix literals (0h10040) while
+# FIRRTL 1.x (Chisel 3.5, e.g. the ESSENT demo's rocket-chip 3aa01f8) writes
+# the string-encoded form ("h10040"), which a 1.x header requires. Exactly one
+# match across both spellings is required.
 rocket_bench_fir() {
   local src="$1" dst="$2" boot_vector="${3:-80000000}"
   [[ -s "${src}" ]] || return 1
-  python3 - "${src}" "${dst}" "UInt<17>(0h10040)" "UInt<32>(0h${boot_vector})" <<'PY'
+  python3 - "${src}" "${dst}" "${boot_vector}" <<'PY'
 import sys
-src, dst, old, new = sys.argv[1:5]
+src, dst, boot = sys.argv[1:4]
 text = open(src, encoding="utf-8").read()
-n = text.count(old)
-if n != 1:
-    sys.exit(f"boot-vector retarget: expected 1 match for {old}, got {n}")
-open(dst, "w", encoding="utf-8").write(text.replace(old, new))
+forms = (
+    ("UInt<17>(0h10040)", f"UInt<32>(0h{boot})"),
+    ('UInt<17>("h10040")', f'UInt<32>("h{boot}")'),
+)
+hits = [(old, new, text.count(old)) for old, new in forms]
+total = sum(n for _o, _n, n in hits)
+if total != 1:
+    seen = ", ".join(f"{old}={n}" for old, _new, n in hits)
+    sys.exit(f"boot-vector retarget: expected 1 match in total, got {total} ({seen})")
+for old, new, n in hits:
+    if n:
+        text = text.replace(old, new)
+open(dst, "w", encoding="utf-8").write(text)
 PY
 }
 
