@@ -150,7 +150,7 @@ if [[ -n "${boot_vector}" ]]; then
   rocket_bench_fir "${fir}" "${emit_fir}" "${boot_vector}" || pyc_die "boot-vector retarget failed"
 fi
 key="$(printf '%s\n' "$(sha256sum "${emit_fir}" | cut -d' ' -f1)" "${variant}" "${top}" "${mem_cap}" "${logic_depth}" \
-  "$(toolchain_key)" "${emit_args[*]}" | sha256sum | cut -d' ' -f1)"
+  "$(toolchain_key)" "$(cd "${f2p_dir}" && find src -type f -name '*.py' | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -d' ' -f1)" "${emit_args[*]}" | sha256sum | cut -d' ' -f1)"
 stamp() { [[ -s "$1" && "$(cat "$1" 2>/dev/null)" == "${key}" ]]; }
 mark() { printf '%s\n' "${key}" > "$1"; }
 
