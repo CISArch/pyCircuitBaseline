@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import hashlib
 import importlib.util
+import json
+import re
 import subprocess
 from pathlib import Path
 from types import ModuleType
@@ -13,8 +14,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "flows" / "scripts"
 BOOM_TOOLS = ROOT / "designs" / "boom" / "tools"
-FIR = ROOT / "designs" / "boom" / "generated-fir" / "BoomTrimHarness.stripped.fir"
-FIR_SHA256 = "5845cfb751eea7e785641aa98048f794ddfc993e518e915025cad4456cddb450"
+SPEC = json.loads((ROOT / "designs" / "boom" / "spec.json").read_text())
 PROGRAMS = ROOT / "designs" / "boom" / "programs" / "soc"
 SUITE = (
     "t_smoke t_alu t_mem b_towers b_multiply b_median b_vvadd b_qsort b_rsort "
@@ -24,15 +24,22 @@ SUITE = (
 
 @pytest.mark.parametrize(
     "name",
-    ["build_boom.sh", "build_boom_verilog.sh", "build_boom_gold.sh",
+    ["build_boom_fir.sh", "build_boom.sh", "build_boom_verilog.sh", "build_boom_gold.sh",
      "run_boom_suite.sh", "compare_boom_results.sh"],
 )
 def test_boom_script_has_valid_bash_syntax(name: str) -> None:
     assert subprocess.run(["bash", "-n", str(SCRIPTS / name)], check=False).returncode == 0
 
 
-def test_boom_fir_matches_pinned_digest() -> None:
-    assert hashlib.sha256(FIR.read_bytes()).hexdigest() == FIR_SHA256
+def test_boom_spec_pins_the_design_sources() -> None:
+    link = subprocess.run(
+        ["git", "ls-files", "--stage", SPEC["source"]["submodule"]],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    ).stdout.split()
+    assert link[:2] == ["160000", SPEC["source"]["upstream"].split("@")[1]]
+    for path in SPEC["source"]["scalaSources"]:
+        assert any((ROOT / path).rglob("*.scala")), path
+    assert re.fullmatch(r"[0-9a-f]{64}", SPEC["expected"]["firSha256"])
 
 
 @pytest.mark.parametrize("name", SUITE)

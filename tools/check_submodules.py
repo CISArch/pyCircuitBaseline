@@ -2,10 +2,12 @@
 """子模块一致性 + 环境自检（结构改造 P2 引入）。
 
 校验项
-  1. .gitmodules 声明了三个子模块（flows/fir2pyc / designs/rocket/rocketchip / workload/benchmarks）
+  1. .gitmodules 声明了四个子模块（flows/fir2pyc / designs/rocket/rocketchip / workload/benchmarks
+     / designs/boom/riscv-boom）
   2. 子模块已初始化：目录存在且非空
   3. gitlink（index 中 mode 160000 的 commit）与子模块工作树 HEAD 一致
-  4. gitlink 与 .gitmodules 声明分支的远端尖端一致（无网络时降级为告警）
+  4. gitlink 与 .gitmodules 声明分支的远端尖端一致（无网络时降级为告警）；固定到某一提交的
+     子模块（branch 为 PINNED）改与所属设计的 spec.json 比对
   5. 环境：python3.11 可用、FIRTOOL 指向 1.62.0、firtool --version 实际版本
 
 结构/一致性问题返回非 0；环境缺项只告警（本期构建尚不依赖它们）。
@@ -13,6 +15,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -20,11 +23,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+PINNED = "(pinned)"
 EXPECTED_SUBMODULES = (
     ("flows/fir2pyc", "main"),
     ("designs/rocket/rocketchip", "main"),
     ("workload/benchmarks", "master"),
+    ("designs/boom/riscv-boom", PINNED),
 )
+PINNED_SPEC = {"designs/boom/riscv-boom": "designs/boom/spec.json"}
 EXPECTED_FIRTOOL = "1.62.0"
 EXPECTED_PYTHON = "python3.11"
 FIX_HINT = "git submodule update --init --recursive"
@@ -143,7 +149,11 @@ def check_submodules(root: Path, check_remote: bool) -> tuple[bool, list[str]]:
         if nonempty:
             rc, out = run(["git", "rev-parse", "HEAD"], cwd=sub)
             head = out.strip() if rc == 0 and out.strip() else None
-        tip = remote_tip(sub, branch) if (check_remote and nonempty) else None
+        pin = None
+        if branch == PINNED:
+            spec = json.loads((root / PINNED_SPEC[path]).read_text())
+            pin = spec["source"]["upstream"].split("@")[1]
+        tip = remote_tip(sub, branch) if (check_remote and nonempty and pin is None) else None
         status = "ok"
         if not nonempty:
             ok = False
@@ -157,8 +167,12 @@ def check_submodules(root: Path, check_remote: bool) -> tuple[bool, list[str]]:
                     f"{path}: 工作树 HEAD {short(head)} != gitlink {short(link)}"
                 )
             if tip is None:
-                if check_remote:
+                if check_remote and pin is None:
                     status = "warn(offline?)" if status == "ok" else status
+                if pin is not None and link != pin:
+                    ok = False
+                    status = "SPEC-DRIFT"
+                    problems.append(f"{path}: gitlink {short(link)} != spec.json {short(pin)}")
             elif tip != link:
                 ok = False
                 status = "REMOTE-DRIFT"

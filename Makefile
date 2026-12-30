@@ -27,7 +27,7 @@ check:
 	@test "$(PY_MAJ)" -gt 3 -o \( "$(PY_MAJ)" -eq 3 -a "$(PY_MIN)" -ge 10 \) || \
 		{ echo "需要 Python >= 3.10（当前 $(PY_VER)）；用 PY=python3.12 重跑"; exit 1; }
 	@echo "== [check] 编译所有 .py (python $(PY_VER)) =="
-	@find . -name '*.py' -not -path './.git/*' -not -path './flows/fir2pyc/*' -not -path './designs/rocket/rocketchip/*' -not -path './workload/benchmarks/*' -print0 | xargs -0 $(PY) -m py_compile
+	@find . -name '*.py' -not -path './.git/*' -not -path './flows/fir2pyc/*' -not -path './designs/rocket/rocketchip/*' -not -path './workload/benchmarks/*' -not -path './designs/boom/riscv-boom/*' -print0 | xargs -0 $(PY) -m py_compile
 	@echo "== [check] bash 语法 =="
 	@for s in $$(find flows/scripts -name '*.sh'); do bash -n "$$s"; done
 	@echo "== [check] 工具 --help 冒烟 =="
@@ -59,6 +59,10 @@ venv-test:
 
 # imported BOOM（BoomTrimHarness）：golden / pyCircuit C++ / pyCircuit Verilog 三模型。
 # 需 PYC_COMPILER_ROOT 与 FIRTOOL；fir2pyc 版本要求见 designs/boom/README.md。
+# 设计 FIRRTL 由 make boom-fir 从源码生成（需 JDK 17 与 mill），也可用 BOOM_FIR 指定现成文件。
+boom-fir:
+	bash flows/scripts/build_boom_fir.sh
+
 boom-gold:
 	bash flows/scripts/build_boom_gold.sh
 

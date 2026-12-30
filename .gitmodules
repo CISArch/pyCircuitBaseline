@@ -10,3 +10,6 @@
 	path = workload/benchmarks
 	url = https://github.com/CISArch/pycircuit-benchmarks.git
 	branch = master
+[submodule "designs/boom/riscv-boom"]
+	path = designs/boom/riscv-boom
+	url = https://github.com/riscv-boom/riscv-boom.git

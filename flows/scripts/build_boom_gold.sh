@@ -7,6 +7,7 @@
 # Env: FIRTOOL            firtool 1.62.0
 #      PYC_OPT_BUILD_JOBS Verilator parallel jobs (default: nproc)
 #      VSRC              rocket-chip vsrc (default: designs/rocket/tools/chisel)
+#      BOOM_FIR           prebuilt stripped FIRRTL (default: generated from the sources on first use)
 set -uo pipefail
 
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -37,8 +38,7 @@ verilator="${VERILATOR:-verilator}"
 command -v "${verilator}" >/dev/null 2>&1 || pyc_die "missing verilator"
 vroot="$(cd -- "$(dirname -- "$(command -v "${verilator}")")/../share/verilator" && pwd)"
 tools_dir="${PYC_ROOT_DIR}/designs/boom/tools"
-fir="${PYC_ROOT_DIR}/designs/boom/generated-fir/BoomTrimHarness.stripped.fir"
-[[ -s "${fir}" ]] || pyc_die "missing ${fir}"
+fir="$(pyc_boom_fir)"
 vsrc="${VSRC:-${PYC_ROOT_DIR}/designs/rocket/tools/chisel}"
 jobs="${PYC_OPT_BUILD_JOBS:-$(nproc)}"
 out="${out:-$(pyc_out_root)/boom}"

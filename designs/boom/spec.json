@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "name": "boom",
+  "top": "BoomTrimHarness",
+  "language": "pyc",
+  "source": {
+    "kind": "chisel-firrtl",
+    "repo": "https://github.com/riscv-boom/riscv-boom.git",
+    "submodule": "designs/boom/riscv-boom",
+    "upstream": "riscv-boom/riscv-boom@075c6a95c6327fcd5cb0ed900fa7a083e6c71703",
+    "scalaSources": [
+      "designs/boom/riscv-boom/src/main/scala/v4",
+      "designs/boom/scala"
+    ],
+    "harness": "designs/boom/scala (package boomtrim: BoomTrimHarness, MediumBoomTrimConfig, ElaborateMain)",
+    "upstreamTop": "boomtrim.BoomTrimHarness",
+    "upstreamConfig": "boomtrim.MediumBoomTrimConfig",
+    "elaborateMain": "boomtrim.ElaborateMain",
+    "rocketChip": {
+      "repo": "https://github.com/chipsalliance/rocket-chip.git",
+      "upstream": "chipsalliance/rocket-chip@ece7b9ad544b07df39cd13b6fd7236562a26355d",
+      "assembly": "mill rocketchip[6.7.0].assembly",
+      "note": "BOOM uses its own rocket-chip pin; designs/rocket pins 052ab7b5. The BOOM sources are compiled against this assembly jar."
+    },
+    "toolchain": {
+      "jdk": "17",
+      "mill": "0.11.1",
+      "scala": "2.13.12",
+      "chisel": "6.7.0"
+    },
+    "generateCommand": "make boom-fir",
+    "produceFir": ".pycircuit_out/boom/fir/BoomTrimHarness.stripped.fir",
+    "postProcess": "designs/boom/scripts/strip_fir.py removes printf, assume, assert, cover and the when blocks they leave empty"
+  },
+  "expected": {
+    "firrtlVersion": "3.3.0",
+    "firPath": ".pycircuit_out/boom/fir/BoomTrimHarness.stripped.fir",
+    "firSha256": "1502b71c9f0290794d731bc087857d50b0eca33d3b37cc98b34cfcd9bb65838c",
+    "firBytes": 51809167,
+    "rawSha256": "a81eff764ee08ce3b368cc218c9605815f8e492bbe48abf5cf7302d5fc0ee60f",
+    "modules": 530,
+    "extmodules": {
+      "plusarg_reader": 41
+    },
+    "note": "The FIRRTL text carries source locations in @[...]; the sources are compiled through paths relative to the repository root, so the digest does not depend on where the repository is checked out."
+  },
+  "equivalence": {
+    "referenceStrippedSha256": "5845cfb751eea7e785641aa98048f794ddfc993e518e915025cad4456cddb450",
+    "mlirSha256": "0d82f4f119bfaa6f413b2ef79f4bc457430fc2c1ddc9acdaaf47198f87b59805",
+    "note": "referenceStrippedSha256 is the FIRRTL checked in before the sources were: the same design elaborated from paths under the author's home directory. Both FIRRTL files are equal once @[...] is dropped and both emit the same pyc MLIR (mlirSha256) through fir2pyc, so the models built from them are identical."
+  }
+}

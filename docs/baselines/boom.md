@@ -2,10 +2,13 @@
 
 ## Summary
 
-Imported BOOM: boom-template v4 `MediumBoomTrimConfig`, elaborated as
-`BoomTrimHarness` and stripped of the printf / assert statements; the stripped
-FIRRTL is checked in at `designs/boom/generated-fir/BoomTrimHarness.stripped.fir`.
-It is built into three models that run the same bare-metal program suite
+Imported BOOM: the BOOM v4 sources of `riscv-boom/riscv-boom` at 075c6a95c6, elaborated
+as `BoomTrimHarness` with `MediumBoomTrimConfig` (`designs/boom/scala`) against
+rocket-chip ece7b9ad5, Chisel 6.7.0 and Scala 2.13.12, then stripped of the printf /
+assert statements. `make boom-fir` (`flows/scripts/build_boom_fir.sh`) writes the stripped
+FIRRTL to `.pycircuit_out/boom/fir/` and checks its sha256 against `designs/boom/spec.json`
+(`1502b71c9f029079…`); `BOOM_FIR` names a prebuilt file instead. The build scripts take
+that file and produce three models that run the same bare-metal program suite
 (`designs/boom/programs/soc/`, 13 images, `tohost` at 0x80010000):
 
 | Model | Pipeline | Driver |
@@ -17,6 +20,12 @@ It is built into three models that run the same bare-metal program suite
 The pyCircuit Verilog model shares the fir2pyc lowering with the C++ model but
 not the C++ backend, so it separates a lowering problem from a C++ emission
 problem.
+
+The numbers below were measured before the sources were pinned, on a FIRRTL with
+sha256 `5845cfb751ee…`. That file is the same elaboration from paths under the
+author's home directory: the two FIRRTL files are equal once the `@[...]` source
+locations are dropped, and both emit the same pyc MLIR (`0d82f4f119bf…`), so the
+models built from them are identical.
 
 ## Pipeline
 

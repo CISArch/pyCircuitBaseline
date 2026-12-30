@@ -40,13 +40,14 @@ pyCircuitBaseline/
 
 ## 克隆（必须 `--recursive`）
 
-三个上游都是 git submodule（分别位于 `flows/fir2pyc`、`designs/rocket/rocketchip`、`workload/benchmarks`），gitlink 已入库：
+四个上游都是 git submodule（分别位于 `flows/fir2pyc`、`designs/rocket/rocketchip`、`workload/benchmarks`、`designs/boom/riscv-boom`），gitlink 已入库：
 
 | 子模块 | URL | branch |
 |---|---|---|
 | `flows/fir2pyc` | https://github.com/CISArch/fir2pyc.git | `main` |
 | `designs/rocket/rocketchip` | https://github.com/CISArch/rocketchip.git | `main` |
 | `workload/benchmarks` | https://github.com/CISArch/pycircuit-benchmarks.git | `master` |
+| `designs/boom/riscv-boom` | https://github.com/riscv-boom/riscv-boom.git | 固定提交，见 `designs/boom/spec.json` |
 
 ```bash
 git clone --recursive https://github.com/CISArch/pyCircuitBaseline.git
@@ -102,6 +103,7 @@ export PYC_COMPILER_ROOT=/path/to/pyCircuit
 ### boom 入口
 
 ```bash
+make boom-fir        # 设计源码 → BoomTrimHarness.stripped.fir（需 JDK 17 与 mill；也可用 BOOM_FIR 指定现成文件）
 make boom-gold       # firtool → Verilator golden
 make boom-build      # fir2pyc → pycc C++ 模型 + soc_run 驱动（需 fir2pyc PR #59，见 designs/boom/README.md）
 make boom-verilog    # pycc Verilog 模型 + Verilator 驱动
@@ -128,7 +130,7 @@ CoreMark 默认 `ITERATIONS=4`（`PYC_OPT_BENCH_ITERATIONS` 可覆盖）：10 �
 
 ## 入口与文档
 
-- **Makefile**：`check` / `test` / `boom-gold` / `boom-build` / `boom-verilog` 等入口。
+- **Makefile**：`check` / `test` / `boom-fir` / `boom-gold` / `boom-build` / `boom-verilog` 等入口。
 - **AGENTS.md**：库内开发规范（gate-first，语义改动落在 MLIR verifier/pass）。
 - **docs/baselines/**：`boom.md`、`README.md`（索引）；`docs/pgo.md` 为 PGO 构建说明。
 

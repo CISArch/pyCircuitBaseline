@@ -1,7 +1,7 @@
 # designs/boom — imported BOOM (BoomTrimHarness) via fir2pyc → pycc
 
-`BoomTrimHarness` (MediumBOOM on the RocketChip `ExampleRocketSystem` perimeter) is checked in
-as stripped FIRRTL and built into three models that run one bare-metal program suite:
+`BoomTrimHarness` (MediumBOOM on the RocketChip `ExampleRocketSystem` perimeter) is elaborated
+from the pinned upstream sources and built into three models that run one bare-metal program suite:
 
 | Model | Path | Binary |
 | --- | --- | --- |
@@ -13,7 +13,10 @@ as stripped FIRRTL and built into three models that run one bare-metal program s
 
 | Path | Role |
 | --- | --- |
-| `generated-fir/BoomTrimHarness.stripped.fir` | design source: `BoomTrimHarness.fir` with only the printf / assert / assume / cover statements (and the `when` blocks they emptied) removed; no logic line differs. sha256 `5845cfb751eea7e785641aa98048f794ddfc993e518e915025cad4456cddb450` |
+| `riscv-boom/` | upstream BOOM sources (git submodule, `riscv-boom/riscv-boom` at 075c6a95c6) |
+| `scala/` | trim harness: `BoomTrimHarness`, `MediumBoomTrimConfig` and the `ElaborateMain` entry point |
+| `scripts/strip_fir.py` | removes the printf / assert / assume / cover statements (and the `when` blocks they emptied) from the elaborated FIRRTL; no logic line differs |
+| `spec.json` | design contract: pinned revisions, toolchain and the sha256 the generated FIRRTL must have |
 | `programs/soc/<name>.hex` | program suite for the three models: `readmemh` format, one 64-bit little-endian word per line, `@<word index>` to skip gaps; `tohost` is the word at 0x80010000 (index 8192) and a program ends by writing a non-zero value there (1 = pass) |
 | `tools/soc_run.cpp` | pyCircuit C++ driver |
 | `tools/gold_run.cpp` | golden driver (Verilator) |
@@ -31,6 +34,7 @@ the `b_*` set is riscv-tests `benchmarks` and EEMBC CoreMark with a bare-metal s
 export PYC_COMPILER_ROOT=/path/to/pyCircuit   # pycc, runtime headers, runtime/verilog
 export FIRTOOL=/path/to/firtool-1.62.0/bin/firtool
 
+make boom-fir        # design sources -> .pycircuit_out/boom/fir/BoomTrimHarness.stripped.fir (JDK 17, mill)
 make boom-gold       # golden
 make boom-build      # fir2pyc emit, instance check, pycc C++ model, driver
 make boom-verilog    # pycc Verilog model and its Verilator driver
@@ -40,6 +44,14 @@ The scripts are `flows/scripts/build_boom_gold.sh`, `build_boom.sh` and `build_b
 each takes `--out-dir DIR` (default `.pycircuit_out/boom`). `build_boom.sh` takes the skip words
 `skip-emit`, `skip-check` and `skip-pycc` to keep the artifact of that stage.
 `build_boom_verilog.sh` reuses the `BoomTrimHarness.mlir` written by `build_boom.sh`.
+
+The build scripts take the FIRRTL from `BOOM_FIR` when it is set and otherwise from
+`.pycircuit_out/boom/fir/BoomTrimHarness.stripped.fir`, generating it on first use.
+`build_boom_fir.sh` compiles `riscv-boom/src/main/scala/v4` and `scala/` against the
+assembly jar of the rocket-chip revision pinned in `spec.json` (checked out under
+`.pycircuit_out/boom/rocket-chip` or `ROCKET_CHIP_DIR`; this is not the
+`designs/rocket/rocketchip` pin), elaborates the harness and strips the result. It
+fails when the sha256 differs from `spec.json`.
 
 All drivers take the same plusargs and exit 0 on pass (`tohost == 1`), 2 when the program
 failed, 3 on timeout and 4 on a usage error:

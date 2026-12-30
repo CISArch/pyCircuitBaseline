@@ -197,6 +197,17 @@ pyc_out_root() {
   echo "${PYC_ROOT_DIR}/.pycircuit_out"
 }
 
+# Stripped BOOM FIRRTL: BOOM_FIR when set, else the file build_boom_fir.sh derives from
+# the design sources (generated on first use).
+pyc_boom_fir() {
+  local fir="${BOOM_FIR:-$(pyc_out_root)/boom/fir/BoomTrimHarness.stripped.fir}"
+  if [[ -z "${BOOM_FIR:-}" && ! -s "${fir}" ]]; then
+    bash "${PYC_ROOT_DIR}/flows/scripts/build_boom_fir.sh"
+  fi
+  [[ -s "${fir}" ]] || pyc_die "missing ${fir}"
+  echo "${fir}"
+}
+
 # Copy TestHarness.fir with the BootROM reset vector retargeted so a direct-load
 # bench image can boot without the debug transport.
 #

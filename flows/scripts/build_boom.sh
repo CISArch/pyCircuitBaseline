@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build the pyCircuit C++ model of the imported BOOM (BoomTrimHarness):
 #
-#   designs/boom/generated-fir/BoomTrimHarness.stripped.fir
+#   designs/boom/riscv-boom + designs/boom/scala
+#     --build_boom_fir.sh---->  BoomTrimHarness.stripped.fir
 #     --flows/fir2pyc emit-->   BoomTrimHarness.mlir
 #     --instance result-type pre-check
 #     --pycc --emit=cpp------->  BoomTrimHarness_gen.cpp
@@ -16,6 +17,7 @@
 #   A skip word keeps the existing artifact of that stage.
 # Env: FIRTOOL            firtool 1.62.0 binary used by fir2pyc
 #      FIR2PYC_DIR        fir2pyc checkout (default: flows/fir2pyc); needs CISArch/fir2pyc PR #59
+#      BOOM_FIR           prebuilt stripped FIRRTL (default: generated from the sources on first use)
 #      PYC_OPT_LOGIC_DEPTH pycc --logic-depth (default 1024)
 #      PYC_OPT_CXX_OPT     driver optimization flags (default -O1)
 set -uo pipefail
@@ -33,6 +35,7 @@ usage: build_boom.sh [--out-dir DIR] [skip-emit] [skip-check] [skip-pycc]
 env:
   FIRTOOL            firtool 1.62.0 used by fir2pyc
   FIR2PYC_DIR        fir2pyc checkout (default: flows/fir2pyc), needs fir2pyc PR #59
+  BOOM_FIR           prebuilt stripped FIRRTL (default: generated from the sources on first use)
   PYC_OPT_LOGIC_DEPTH pycc --logic-depth (default 1024)
   PYC_OPT_CXX_OPT     driver optimization flags (default -O1)
 EOF
@@ -64,8 +67,7 @@ f2p_dir="${FIR2PYC_DIR:-${PYC_ROOT_DIR}/flows/fir2pyc}"
 grep -q '_mem_field_op_name' "${f2p_dir}/src/fir2pyc/lower.py" \
   || pyc_die "fir2pyc at ${f2p_dir} lacks the BOOM lane naming (CISArch/fir2pyc PR #59); set FIR2PYC_DIR"
 tools_dir="${PYC_ROOT_DIR}/designs/boom/tools"
-fir="${PYC_ROOT_DIR}/designs/boom/generated-fir/BoomTrimHarness.stripped.fir"
-[[ -s "${fir}" ]] || pyc_die "missing ${fir}"
+fir="$(pyc_boom_fir)"
 logic_depth="${PYC_OPT_LOGIC_DEPTH:-1024}"
 cxx="${CXX:-g++}"
 cxx_opt="${PYC_OPT_CXX_OPT:--O1}"

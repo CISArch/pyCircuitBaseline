@@ -14,9 +14,10 @@
 
 ## 目录职责
 
-- 三个 git submodule 各自放在消费它的目录下，**只读引用，不改内容**：`flows/fir2pyc`
+- 四个 git submodule 各自放在消费它的目录下，**只读引用，不改内容**：`flows/fir2pyc`
   （.fir → pyc MLIR 导入器，main）、`rocketchip`（Chisel → FIRRTL 3.3.0 生成
-  入口，main）、`benchmarks`（基准镜像源，master）。改动回各自仓库。
+  入口，main）、`benchmarks`（基准镜像源，master）、`designs/boom/riscv-boom`
+  （上游 BOOM 源码，固定提交）。改动回各自仓库。
 - `designs/` — CPU core 的 pyCircuit 设计（`build()` 入口）+ tb + programs +
   tools。**核心交付物**，改动需保留 `build()` 公共 API。
   含 imported baseline boom（boom-template v4 MediumBoomTrim，经 fir2pyc 从 FIRRTL
@@ -39,13 +40,17 @@
 
 - 克隆必须递归：`git clone --recursive`，或 `git submodule update --init --recursive`。
   子模块为空时 `make check` 会失败并打印该修复命令。
-- 子模块只作为引用：**不要**在 三个子模块目录内改文件、不要顺手 commit 子模块指针
+- 子模块只作为引用：**不要**在四个子模块目录内改文件、不要顺手 commit 子模块指针
   （除非专门升级版本，需在 PR 里写明 SHA 变化）。
 - 生成路径（P3 起）：`designs/rocket/rocketchip` → `make fir` →
   `flows/fir2pyc` → `designs/rocket`。fir2pyc 需要 **python3.11**
   （`circt` 只装在 3.11）与 **`FIRTOOL` = firtool 1.62.0**；
   `make check` 检查但只告警，不阻塞（本期构建不依赖）。
 - 分层与职责全图见 `docs/repo-layout.md`。
+- BOOM 设计的 FIRRTL 由 `flows/scripts/build_boom_fir.sh`（`make boom-fir`）生成：把
+  `designs/boom/riscv-boom` 与 `designs/boom/scala` 对着 `designs/boom/spec.json` 固定的
+  rocket-chip 版本编译并展开，再经 `designs/boom/scripts/strip_fir.py` 去掉 printf / assert；
+  生成结果按 spec.json 的 sha256 校验。需要 JDK 17 与 mill；`BOOM_FIR` 可指定现成文件。
 - BOOM 流程（`flows/scripts/build_boom.sh`）要求含 PR #59 的 fir2pyc（字节 lane 按向量下标命名）；
   `FIR2PYC_DIR` 可指向仓库外的 checkout。把 `flows/fir2pyc` 升到该版本时，Rocket 的
   AXI4RAM lane 命名随之改变，`designs/rocket/tools` 中驱动与 tb 的 lane 映射必须同步修改并复测。
@@ -65,6 +70,7 @@
 make check          # 语法 + 纯 Python 工具自检 + 子模块/环境检查（无需编译器）
 make check-submodules  # 只查子模块一致性与环境（python3.11 / FIRTOOL）
 make test           # pytest（纯 Python 部分）
+make boom-fir       # BOOM 设计 FIRRTL（JDK 17 + mill；结果按 designs/boom/spec.json 校验）
 make boom-gold boom-build boom-verilog  # imported BOOM 三模型（需 PYC_COMPILER_ROOT / FIRTOOL）
 ```
 
