@@ -124,7 +124,9 @@ The files `designs/boom/tools/driver_boom_dhry.cpp`, `tb/tb_boom_dhry.v` and
 `programs/dhrystone*.img` belong to the earlier single-program harness for a
 hierarchical model whose `tohost` sits at 0x1000. Its one-shot entry
 (`run_boom_dhry.sh`) was removed together with the toolchain it depended on;
-the records below are kept for reference.
+the records below are kept for reference. They describe that harness on its own
+toolchain: with the flow above, `b_dhrystone` runs to completion on all three models
+(see the table above).
 
 Toolchain ruling: the only all-green pycc for this design is the
 `pyCircuit-ext-module-v2/build/bin` tree (ext-module feature branch; its
