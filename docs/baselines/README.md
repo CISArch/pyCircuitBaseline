@@ -2,7 +2,7 @@
 
 | 文档 | 内容 |
 |---|---|
-| [boom.md](boom.md) | boom（imported BOOM）管线、工具链裁定、已知坑与 Dhrystone 复现 |
+| [boom.md](boom.md) | boom（imported BOOM）golden / pyCircuit C++ / pyCircuit Verilog 三模型管线、验证记录与旧 Dhrystone harness 记录 |
 | [pgo.md](../pgo.md) | 生成 C++ 模型的两阶段 GCC PGO 构建方法 |
 
 ibex 系列（ibex_small / ibex_maxperf / cv32e40p）、rocketchip 的 soc_vn 设计与

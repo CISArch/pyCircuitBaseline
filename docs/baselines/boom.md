@@ -3,26 +3,127 @@
 ## Summary
 
 Imported BOOM: boom-template v4 `MediumBoomTrimConfig`, elaborated as
-`BoomTrimHarness` (zhangzijie Boom-pyc elaboration, printf/assert stripped
-via `strip_fir.py`); the stripped FIRRTL is checked in at
-`designs/boom/generated-fir/BoomTrimHarness.stripped.fir` and imported into
-pyCircuit MLIR with fir2pyc. Pipeline (four steps, driven by
-`flows/scripts/run_boom_dhry.sh`):
+`BoomTrimHarness` and stripped of the printf / assert statements; the stripped
+FIRRTL is checked in at `designs/boom/generated-fir/BoomTrimHarness.stripped.fir`.
+It is built into three models that run the same bare-metal program suite
+(`designs/boom/programs/soc/`, 13 images, `tohost` at 0x80010000):
 
-1. **fir2pyc emit** — `.fir` to pyc MLIR, deliberately *without*
-   `--stub-oversized-mems`, so the AXI4RAM maps to real `pyc.byte_mem`
-   (8 lanes x 32Mi bytes per lane; a stubbed memory would read 0 and never
-   boot).
-2. **pycc** — `--emit=cpp --flatten --logic-depth 1024` (plus
-   `--state-loop=false`, the flow default) to a single-TU generated C++
-   file; `--flatten` inlines all module instances so storage and port
-   symbols sit directly on the top struct.
-3. **g++** — `-O1/-O3 -std=c++20 -ftemplate-depth=4096 -I <v2>/runtime`,
-   co-compiling `<v2>/runtime/cpp/pyc_runtime.cpp` (the runtime is
-   header-only; no `libpyc4_runtime.a` is linked).
-4. **run** — `designs/boom/tools/driver_boom_dhry.cpp` loads
-   `programs/dhrystone.img`, drives the two-phase clock and polls tohost
-   at 0x1000; exit 0 = PASS.
+| Model | Pipeline | Driver |
+| --- | --- | --- |
+| Golden | `firtool` → SystemVerilog → Verilator | `designs/boom/tools/gold_run.cpp` |
+| pyCircuit C++ | `fir2pyc` → pyc MLIR → `pycc --emit=cpp` → `g++ -O1` | `designs/boom/tools/soc_run.cpp` |
+| pyCircuit Verilog | the same MLIR → `pycc --emit=verilog` → Verilator | `designs/boom/tools/dut_verilog_run.cpp` |
+
+The pyCircuit Verilog model shares the fir2pyc lowering with the C++ model but
+not the C++ backend, so it separates a lowering problem from a C++ emission
+problem.
+
+## Pipeline
+
+`flows/scripts/build_boom.sh` builds the C++ model in four stages:
+
+1. **fir2pyc emit** — `.fir` to pyc textual MLIR, hierarchical (no `--flatten`),
+   written as one `BoomTrimHarness.mlir`.
+2. **instance result-type check** — `designs/boom/tools/check_instance_result_types.py`
+   compares every `pyc.instance` result type with its callee's signature; pycc
+   rejects a mismatch only after its minute-long parse of the MLIR.
+3. **pycc** — `--emit=cpp --logic-depth 1024` to a single translation unit
+   `BoomTrimHarness_gen.cpp`. The hierarchy is kept, so the driver reaches the
+   memory through `mem__inst->srams__inst` and the core's sub-modules by name.
+4. **g++** — `-O1 -std=c++17` over `soc_run.cpp`, which includes the generated file.
+
+`flows/scripts/build_boom_gold.sh` runs firtool (`--format=fir --split-verilog
+-O=debug`), writes the `SocTop.sv` wrapper with `gen_gold_tb.py` and builds
+`gold_run`. `flows/scripts/build_boom_verilog.sh` emits Verilog from the same
+MLIR, writes its wrapper with `gen_dut_verilog_tb.py` and builds
+`dut_verilog_run`.
+
+The C++ model needs `--logic-depth 1024`: the deepest combinational cone is 277
+levels against a default limit of 32. The flag only lifts the guard; nothing is
+retimed (WNS 747 / TNS 0).
+
+## Entry points
+
+```bash
+export PYC_COMPILER_ROOT=/path/to/pyCircuit   # pycc, runtime headers, runtime/verilog
+export FIRTOOL=/path/to/firtool-1.62.0/bin/firtool
+
+make boom-gold        # flows/scripts/build_boom_gold.sh
+make boom-build       # flows/scripts/build_boom.sh  (FIR2PYC_DIR selects the fir2pyc checkout)
+make boom-verilog     # flows/scripts/build_boom_verilog.sh
+
+B=.pycircuit_out/boom; P=designs/boom/programs/soc
+$B/soc_run +memhex=$P/b_multiply.hex
+flows/scripts/run_boom_suite.sh $B/gold/gold_run results/gold '+sig_dump=sig/gold_{}.sig'
+flows/scripts/compare_boom_results.sh results/gold results/dut sig/dut
+```
+
+Every driver exits 0 on pass (`tohost == 1`), 2 when the program failed, 3 on
+timeout and 4 on a usage error; its `RESULT:` line carries the cycles from reset
+release to `tohost` and the number of non-zero main-memory words. Usage, plusargs
+and the suite runner are described in `designs/boom/README.md`.
+
+## Verification
+
+Toolchain: pycc from pyCircuit 797a6e9d (LLVM 19.1.7), fir2pyc with
+CISArch/fir2pyc PR #59, firtool 1.62.0, Verilator 5.050; one process per model.
+
+Golden and pyCircuit Verilog agree on all 13 programs: the same cycle count from
+reset release to `tohost`, the same number of non-zero memory words and a
+byte-identical dump of the first 1 MB of main memory.
+
+| Program | Cycles to tohost | Non-zero words |
+| --- | ---: | ---: |
+| t_smoke | 7,891 | 33 |
+| t_alu | 715,097 | 347 |
+| t_mem | 1,145,289 | 5,266 |
+| b_towers | 6,982 | 210 |
+| b_multiply | 14,417 | 270 |
+| b_median | 17,841 | 674 |
+| b_vvadd | 22,123 | 668 |
+| b_qsort | 267,222 | 2,168 |
+| b_rsort | 131,362 | 3,461 |
+| b_memcpy | 70,234 | 4,079 |
+| b_matmul | 25,214 | 586 |
+| b_dhrystone | 232,449 | 513 |
+| b_coremark | 2,914,553 | 1,715 |
+
+Wall time for the whole suite: golden 2 min 09 s, pyCircuit Verilog 3 min 26 s.
+Build time: golden 1 min 26 s; pycc Verilog and Verilator 2 min 49 s.
+
+Build time of the C++ model: `build_boom.sh` 35 min 30 s end to end (`fir2pyc emit` 5.5 min,
+`g++ -O1` about 29 min).
+
+The pyCircuit C++ model (`g++ -O1`, about 0.5 kcycles/s, 2.2 GB resident) was run on t_smoke,
+b_towers, b_multiply, b_median, b_vvadd, b_matmul, b_memcpy, b_rsort and b_qsort. Each program
+reached `tohost == 1` with the cycles and the non-zero word count of the table, and its memory
+dump is byte-identical to the golden one. b_dhrystone, t_alu, t_mem and b_coremark
+(0.28M to 2.9M cycles) were not run on the C++ model.
+
+## Requirements
+
+- **fir2pyc** with CISArch/fir2pyc PR #59. The drivers load the image into the
+  AXI4RAM byte lanes assuming `mem_1` holds `data[7:0]`; fir2pyc before that
+  change named the lanes in emission order (MSB lane first) and the image came out
+  byte-swapped. `build_boom.sh` reads the checkout from `FIR2PYC_DIR` (default
+  `flows/fir2pyc`) and stops when that fir2pyc lacks the change. The submodule
+  is not moved to PR #59 here: the same change renames the Rocket AXI4RAM lanes,
+  and `designs/rocket/tools/driver_bench.cpp` and `tb_rocket_bench.cpp` map
+  `mem_1` to the MSB lane, so moving it needs those two drivers adapted and the
+  Rocket bench re-run.
+- **pycc surface**: the drivers advance a cycle with `tick_sample()` and
+  `tick_commit()` on both levels of the clock wire. A pycc whose models expose
+  `step()` counts every `tick_sample()` as a rising edge; with it, advance the
+  clock with `dut.step()` once per cycle as `designs/rocket/tools/driver_bench.cpp`
+  does.
+
+## Legacy Dhrystone harness
+
+The files `designs/boom/tools/driver_boom_dhry.cpp`, `tb/tb_boom_dhry.v` and
+`programs/dhrystone*.img` belong to the earlier single-program harness for a
+hierarchical model whose `tohost` sits at 0x1000. Its one-shot entry
+(`run_boom_dhry.sh`) was removed together with the toolchain it depended on;
+the records below are kept for reference.
 
 Toolchain ruling: the only all-green pycc for this design is the
 `pyCircuit-ext-module-v2/build/bin` tree (ext-module feature branch; its
@@ -45,52 +146,7 @@ Known product pitfalls (both handled inside `run_boom_dhry.sh`):
   generated code, and the checked-in `libpyc4_runtime.a` is a stub, so
   `pyc_runtime.cpp` is co-compiled instead of linked.
 
-## Suite
-
-| Suite | Result |
-|---|---|
-| Dhrystone (RV64 bare-metal image, tohost@0x1000 verdict) | not yet passing — see "Diagnosis status" |
-
-cycles / wall / cycles-per-s to be filled from the first passing `boom_sim`
-run (default `STATE_LOOP_FLAG=--state-loop=false` variant).
-
-## Implementation notes
-
-- Design source: boom-template v4 `MediumBoomTrimConfig`, top
-  `BoomTrimHarness` (569+ modules, 52MB stripped FIRRTL).
-- Memory map: the Dhrystone image sits flat at physical 0x80000000 across
-  the 8-lane AXI4RAM (`dut.mem->srams->AXI4RAM_mem_1..8`, each
-  `pyc_byte_mem<25, 8, 33554432>`); physical byte P lives in lane `P&7` at
-  word index `P>>3` (all lanes share one read-address wire); tohost at
-  +0x1000.
-- Driver protocol: poke the image before release, 20-cycle reset, then each
-  cycle = `comb, clock=1, tick, commit, clock=0, tick, commit` (the
-  generated per-module `_pyc_clk_prev` edge detection requires both clock
-  phases to be driven); tohost polled every 1000 cycles, liveness probe on
-  the instruction-fetch AR channel (`iomem_arvalid`/`iomem_araddr`), 200M
-  cycle cap; `(tohost&1) && code==0` gives PASS (exit 0).
-- state-loop ON vs OFF compile cost (numbers from
-  `designs/boom/out/BUILD_LOG.md`): pycc itself is ~40s either way
-  (`--emit=none` ~37s; `--emit=cpp` ~40-42s). ON emits 195MB / 3,497,968
-  lines but g++ had not finished -O1 at 45+ min (killed at 46 min); OFF
-  (`--state-loop=false`, per-object lowering) emits a larger source (246MB /
-  4,406,908 lines) with shallower templates and is the flow default.
-
-## Entry points
-
-- `flows/scripts/run_boom_dhry.sh` — one-shot flow; env: `PYCC` (default
-  `<workspace>/pyCircuit-ext-module-v2/build/bin/pycc`), `FIR2PYC_ROOT`
-  (default `<workspace>/fir2pyc`), `STATE_LOOP_FLAG` (default
-  `--state-loop=false`; set it empty for the ON pipeline). `make boom-dhry`
-  wraps it.
-- `designs/boom/tools/driver_boom_dhry.cpp` — C++ driver (single-TU build
-  over the generated cpp via `BOOM_GEN_INCLUDE`).
-- `designs/boom/patches/boom-v2-wake-graph-holes.patch` — pinned toolchain
-  patch (see "Toolchain ruling").
-- `designs/boom/out/BUILD_LOG.md` — per-step build evidence (timings, RSS,
-  header/library rulings).
-
-## Diagnosis status (current)
+### Diagnosis status
 
 **Verified working** (Verilog model, `pycc --emit=verilog`, netlist built from
 this fir; probes sample the model's internal ports):

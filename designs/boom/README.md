@@ -1,74 +1,101 @@
-# designs/boom — BOOM (BoomTrimHarness) via fir2pyc
+# designs/boom — imported BOOM (BoomTrimHarness) via fir2pyc → pycc
 
-Imported BOOM core: boom-template v4 `MediumBoomTrimConfig`, elaborated as
-`BoomTrimHarness`, stripped of printf/assert, then imported to pyc MLIR with
-fir2pyc and lowered by pycc to Verilog / C++.
+`BoomTrimHarness` (MediumBOOM on the RocketChip `ExampleRocketSystem` perimeter) is checked in
+as stripped FIRRTL and built into three models that run one bare-metal program suite:
+
+| Model | Path | Binary |
+| --- | --- | --- |
+| Golden | `.fir` → `firtool` → SystemVerilog → Verilator | `.pycircuit_out/boom/gold/gold_run` |
+| pyCircuit C++ | `.fir` → `fir2pyc` → pyc MLIR → `pycc --emit=cpp` → `g++` | `.pycircuit_out/boom/soc_run` |
+| pyCircuit Verilog | the same MLIR → `pycc --emit=verilog` → Verilator | `.pycircuit_out/boom/dut_verilog/dut_verilog_run` |
 
 ## Contents
 
 | Path | Role |
-|---|---|
-| `generated-fir/BoomTrimHarness.stripped.fir` | design source (stripped FIRRTL, ~50 MB) |
-| `programs/dhrystone.img` | RV64 bare-metal Dhrystone image (tohost @ 0x1000) |
-| `tb/tb_boom_dhry.v` | testbench: preloads the image, releases reset after 20 cycles, halts on PC stability, prints `VERDICT ... tohost=...` |
-| `tools/driver_boom_dhry.cpp` | C++ driver for the generated C++ model |
-| `patches/boom-v2-wake-graph-holes.patch` | compiler patch frozen from the ext-module-v2 pycc: wake edges for implicit external SSA captures in `CombDepGraph.cpp`, retime disabled in `StateOptimizePass.cpp` (see "Toolchain ruling" in `docs/baselines/boom.md`) |
+| --- | --- |
+| `generated-fir/BoomTrimHarness.stripped.fir` | design source: `BoomTrimHarness.fir` with only the printf / assert / assume / cover statements (and the `when` blocks they emptied) removed; no logic line differs. sha256 `5845cfb751eea7e785641aa98048f794ddfc993e518e915025cad4456cddb450` |
+| `programs/soc/<name>.hex` | program suite for the three models: `readmemh` format, one 64-bit little-endian word per line, `@<word index>` to skip gaps; `tohost` is the word at 0x80010000 (index 8192) and a program ends by writing a non-zero value there (1 = pass) |
+| `tools/soc_run.cpp` | pyCircuit C++ driver |
+| `tools/gold_run.cpp` | golden driver (Verilator) |
+| `tools/dut_verilog_run.cpp` | pyCircuit Verilog driver (Verilator) |
+| `tools/gen_gold_tb.py`, `tools/gen_dut_verilog_tb.py` | write the `SocTop.sv` wrapper (loads the image into main memory) and the Verilator filelist |
+| `tools/check_instance_result_types.py` | pre-pycc check: every `pyc.instance` result type against its callee signature |
+| `tools/driver_boom_dhry.cpp`, `tools/pack_hex.py`, `tb/tb_boom_dhry.v`, `programs/dhrystone*.img`, `patches/` | legacy Dhrystone harness (see the last section) |
 
-该设计的一条龙流程脚本（`run_boom_dhry.sh`）已移除，依赖的 ext-module-v2 pycc 不再存在；
-工具链裁定与已知问题见 `docs/baselines/boom.md`。
+The programs are RV64 bare-metal images linked at 0x80000000: the `t_*` tests are hand-written,
+the `b_*` set is riscv-tests `benchmarks` and EEMBC CoreMark with a bare-metal shim.
 
-## Model status
+## Build and run
 
-The imported Verilog model executes arbitrary RV64GC code correctly (32-bit,
-compressed, mixed-width, multi-cache-line), verified with self-made images of
-40-200 instructions.
+```bash
+export PYC_COMPILER_ROOT=/path/to/pyCircuit   # pycc, runtime headers, runtime/verilog
+export FIRTOOL=/path/to/firtool-1.62.0/bin/firtool
 
-It does **not** yet complete Dhrystone: any CSR instruction (including the
-`csrrwi mstatus` in Dhrystone's startup) commits once and then stalls the
-pipeline, because the post-commit flush redirect resolves to `0x4` instead of
-the instruction after the CSR. The firtool reference netlist completes the same
-image in 142934 cycles.
-
-Details, per-cycle evidence and the narrowed root cause (core-level
-`arb_ftq_reqs` value at the flush cycle) are in `docs/baselines/boom.md`.
-
-
-## Verification
-
-Self-made images under `programs/selftest/` exercise the imported model without
-needing an ELF toolchain. Each line of a `.hex` file is one 64-bit memory word
-holding two 32-bit instruction slots (low half = lower address);
-`tools/pack_hex.py <tag> < file.S` produces that packing from assembly with
-`clang --target=riscv64 -march=rv64gc`.
-
-| Image | Content | Expected halt PC |
-|---|---|---|
-| `t3.hex` | 40 x 32-bit `addi x1,x1,1` + self-loop | `0x800000a0` (40 x 4) |
-| `c1.hex` | 60 x compressed `c.addi` + self-loop | `0x80000078` (60 x 2) |
-| `c2.hex` | 200 x compressed (crosses several cache lines) | probes past `0x800000dc` |
-| `m2.hex` | compressed + 32-bit mixed | `0x800000b4` (30 x 6) |
-| `tcsr.hex` | 4 x `c.addi`, one CSR write, 4 x `c.addi` | **diverges** (see diagnosis) |
-Observed with the checked-in testbench against the imported Verilog model
-(`done=1` = PC stable at the self-loop after the last commit):
-
-| Image | VERDICT | halt PC | commits |
-|---|---|---|---|
-| `t3` | done=1 @ tick 720 | `0x800000a0` | 85 |
-| `c1` | done=1 @ tick 688 | `0x80000078` | 95 |
-| `m2` | done=1 @ tick 367 | `0x800000b4` | 95 |
-| `tcsr` | done=0 @ tick 2500 | `0x80000008` | 3 (CSR divergence) |
-
-The halt PCs match the expected values above exactly.
-
-Run against the imported Verilog model (Verilator):
-
-```
-verilator --cc --exe --build -j 4 --top-module tb_Boom -Wno-fatal --timing --main \
-  -I <pyc-runtime-verilog> <BoomTrimHarness.v> <plusarg_stub.v> tb/tb_boom_dhry.v \
-  -o sim_boom -Mdir obj_boom
-./obj_boom/sim_boom +imem=programs/selftest/t3.hex +cycles=2000
+make boom-gold       # golden
+make boom-build      # fir2pyc emit, instance check, pycc C++ model, driver
+make boom-verilog    # pycc Verilog model and its Verilator driver
 ```
 
-The imported model reproduces the expected halt PCs for `t3`/`c1`/`c2`/`m2`;
-`tcsr` (and Dhrystone, which contains the same CSR write) stops early — the
-flush redirect resolves to `0x4` instead of the instruction after the CSR.
+The scripts are `flows/scripts/build_boom_gold.sh`, `build_boom.sh` and `build_boom_verilog.sh`;
+each takes `--out-dir DIR` (default `.pycircuit_out/boom`). `build_boom.sh` takes the skip words
+`skip-emit`, `skip-check` and `skip-pycc` to keep the artifact of that stage.
+`build_boom_verilog.sh` reuses the `BoomTrimHarness.mlir` written by `build_boom.sh`.
+
+All drivers take the same plusargs and exit 0 on pass (`tohost == 1`), 2 when the program
+failed, 3 on timeout and 4 on a usage error:
+
+```
++memhex=<img.hex>       required
++maxcycles=<n>          default 20000000
++reset_cycles=<n>      default 100
++tohost_word=<n>        default 8192
++tail=<n>               cycles to keep running after tohost, default 50000
++sig_words=<n>         words of main memory to dump, default 0x20000
++sig_dump=<file>       write the memory dump here
+```
+
+Keep the default `+tail`: the dump is taken after those extra cycles so that write-back caches
+have flushed their dirty lines to main memory.
+
+```bash
+B=.pycircuit_out/boom; P=designs/boom/programs/soc
+$B/gold/gold_run +memhex=$P/b_multiply.hex
+
+mkdir -p results/gold results/dut sig/dut
+flows/scripts/run_boom_suite.sh $B/gold/gold_run results/gold '+sig_dump=sig/gold_{}.sig'
+cp sig/gold_*.sig sig/dut/
+flows/scripts/run_boom_suite.sh $B/soc_run results/dut '+sig_dump=sig/dut/dut_{}.sig'
+flows/scripts/compare_boom_results.sh results/gold results/dut sig/dut
+```
+
+`run_boom_suite.sh <runner> <outdir> [+plusargs...]` runs every image under `programs/soc`
+(`BENCHES=` overrides the list, `TMO=` the per-program timeout) and writes
+`<outdir>/<name>.log` plus `<outdir>/summary.tsv`. `compare_boom_results.sh [gold] [dut] [sig]`
+prints status, cycles and non-zero word counts for both sides and whether the two memory dumps
+are byte-identical.
+
+## Requirements
+
+- **fir2pyc**: the image loaders assume the byte lanes of the AXI4RAM are named by vector index
+  (`mem_1` = `data[7:0]`). That naming and the BOOM clock/reset lowering come from
+  CISArch/fir2pyc PR #59. `build_boom.sh` takes the fir2pyc checkout from `FIR2PYC_DIR`
+  (default `flows/fir2pyc`) and stops when that fir2pyc predates the change.
+- **pycc**: the generated models expose `eval()`, `tick_sample()` and `tick_commit()`, and the
+  drivers advance one cycle with `tick_sample` / `tick_commit` on both levels of the clock wire.
+  A pycc whose models expose `step()` counts every `tick_sample()` as a rising edge; with such a
+  pycc advance the clock with `dut.step()` once per cycle instead, as
+  `designs/rocket/tools/driver_bench.cpp` does.
+- `pycc --logic-depth` is 1024 for this design: the deepest combinational cone is 277 levels and
+  the default limit is 32. The flag only lifts the guard; nothing is retimed (WNS 747 / TNS 0).
+
+Wall times on a 32-core machine: golden about 1.5 min; `fir2pyc emit` about 5.5 min, `pycc
+--emit=cpp` about 45 s, `g++ -O1` of the single translation unit about 29 min; pycc Verilog and
+Verilator about 3 min. The C++ model runs at about 0.5 kcycles/s. The C++ driver includes the
+generated model, so every driver change recompiles that unit.
+
+## Legacy Dhrystone harness
+
+`tools/driver_boom_dhry.cpp`, `tools/pack_hex.py`, `tb/tb_boom_dhry.v` and
+`programs/dhrystone*.img` belong to the earlier single-program harness for the hierarchical
+model with a tohost at 0x1000. Its one-shot entry was removed and its toolchain notes and the
+CSR diagnosis are kept in `docs/baselines/boom.md`.

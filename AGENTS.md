@@ -46,6 +46,9 @@
   （`circt` 只装在 3.11）与 **`FIRTOOL` = firtool 1.62.0**；
   `make check` 检查但只告警，不阻塞（本期构建不依赖）。
 - 分层与职责全图见 `docs/repo-layout.md`。
+- BOOM 流程（`flows/scripts/build_boom.sh`）要求含 PR #59 的 fir2pyc（字节 lane 按向量下标命名）；
+  `FIR2PYC_DIR` 可指向仓库外的 checkout。把 `flows/fir2pyc` 升到该版本时，Rocket 的
+  AXI4RAM lane 命名随之改变，`designs/rocket/tools` 中驱动与 tb 的 lane 映射必须同步修改并复测。
 
 ## 开发规则（沿用 pyCircuit 仓库内规则）
 
@@ -62,6 +65,7 @@
 make check          # 语法 + 纯 Python 工具自检 + 子模块/环境检查（无需编译器）
 make check-submodules  # 只查子模块一致性与环境（python3.11 / FIRTOOL）
 make test           # pytest（纯 Python 部分）
+make boom-gold boom-build boom-verilog  # imported BOOM 三模型（需 PYC_COMPILER_ROOT / FIRTOOL）
 ```
 
 ## 提交流程
