@@ -94,11 +94,12 @@ Build time: golden 1 min 26 s; pycc Verilog and Verilator 2 min 49 s.
 Build time of the C++ model: `build_boom.sh` 35 min 30 s end to end (`fir2pyc emit` 5.5 min,
 `g++ -O1` about 29 min).
 
-The pyCircuit C++ model (`g++ -O1`, about 0.5 kcycles/s, 2.2 GB resident) was run on t_smoke,
-b_towers, b_multiply, b_median, b_vvadd, b_matmul, b_memcpy, b_rsort and b_qsort. Each program
-reached `tohost == 1` with the cycles and the non-zero word count of the table, and its memory
-dump is byte-identical to the golden one. b_dhrystone, t_alu, t_mem and b_coremark
-(0.28M to 2.9M cycles) were not run on the C++ model.
+The pyCircuit C++ model (`g++ -O1`, 0.4 to 0.6 kcycles/s, 2.2 GB resident) was run on ten
+programs: t_smoke, b_towers, b_multiply, b_median, b_vvadd, b_matmul, b_memcpy, b_rsort, b_qsort
+and b_dhrystone. Each program reached `tohost == 1` with the cycles and the non-zero word count
+of the table, and the memory dumps of the seven programs from b_median to b_dhrystone are
+byte-identical to the golden ones. t_alu, t_mem and b_coremark (0.7M to 2.9M cycles) were not
+run on the C++ model.
 
 ## Requirements
 
