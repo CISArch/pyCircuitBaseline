@@ -39,7 +39,8 @@ models built from them are identical.
 3. **pycc** — `--emit=cpp --logic-depth 1024` to a single translation unit
    `BoomTrimHarness_gen.cpp`. The hierarchy is kept, so the driver reaches the
    memory through `mem__inst->srams__inst` and the core's sub-modules by name.
-4. **g++** — `-O1 -std=c++17` over `soc_run.cpp`, which includes the generated file.
+4. **g++** — `-O1 -std=c++17 -DPYC_DISABLE_INSTANCE_EVAL_CACHE` over `soc_run.cpp`, which
+   includes the generated file.
 
 `flows/scripts/build_boom_gold.sh` runs firtool (`--format=fir --split-verilog
 -O=debug`), writes the `SocTop.sv` wrapper with `gen_gold_tb.py` and builds
@@ -100,16 +101,22 @@ Build time of the C++ model with pycc from pyCircuit 797a6e9d: `build_boom.sh` 3
 end (`fir2pyc emit` 5.5 min, `g++ -O1` about 29 min). With a pycc from a current dev the
 emit alone takes about 13 minutes and `g++ -O1` about 15 minutes.
 
-The pyCircuit C++ model (`g++ -O1`, 0.3 to 0.6 kcycles/s) is about a hundred times slower
+The pyCircuit C++ model (`g++ -O1`, about 0.2 kcycles/s) is about two hundred times slower
 than the Verilator models, so with the default budget the bench cases report the cycles
 reached when the budget runs out (`completed: false`). Run to completion with a larger
-budget, the C++ model built with a current pycc passes median, multiply, mm and dhrystone
-at the cycle counts of the table above. qsort passes at 245,447 cycles against 246,703 on
-the Verilator models: the traces of the valid memory read requests (`+artrace`) agree up
-to the 109th request; at cycle 6363 the golden model reads 0x8000a1c0 again, which the
-C++ model does not read there, and makes eight more requests in total. The cause is not
-identified; the same cycle count comes from the C++ model built with pycc 797a6e9d.
-CoreMark was not run to completion on the C++ model.
+budget, the C++ model passes the five cases of the table above at the cycle counts of the
+Verilator models. CoreMark was not run to completion on the C++ model.
+
+`PYC_DISABLE_INSTANCE_EVAL_CACHE` is required for qsort. With the instance eval cache of
+the generated C++ (the default), qsort passes at 245,447 cycles against 246,703 on the
+Verilator models and the pycc Verilog model: the trace of the valid memory read requests
+(`+artrace`) agrees up to the 109th request, then the golden model reads 0x8000a1c0 again
+at cycle 6363 and makes eight more requests in total. The first difference is in the replay
+queue of one MSHR at cycle 4213: after a dequeue the queue's `ioempty` and dequeue-ready
+outputs lag its registers by one cycle, so a load is answered twice and the random replacement of the
+D-cache (which advances on every MSHR allocation) runs out of phase with the golden model.
+The same cycle count comes from the C++ model built with pycc 797a6e9d; with the cache
+disabled the read request trace matches the golden model and qsort passes at 246,703 cycles.
 
 ## Requirements
 

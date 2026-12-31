@@ -10,6 +10,8 @@
 #
 # pycc needs --logic-depth=1024 for this design: the deepest combinational cone is 277
 # levels, above the default limit of 32. The flag only lifts the guard (WNS 747 / TNS 0).
+# The driver is built with PYC_DISABLE_INSTANCE_EVAL_CACHE: the instance eval cache of the
+# generated C++ leaves stale queue outputs in the D-cache MSHRs, which changes qsort's cycle count.
 #
 # The driver includes the generated model, so the two form one translation unit.
 #
@@ -100,7 +102,7 @@ fi
 
 say "g++ ${cxx_opt}: ${exe}"
 rm -f "${exe}"
-"${cxx}" ${cxx_opt} -std=c++17 -I"${tc_include}" -I"${out}" -o "${exe}" "${tools_dir}/soc_run.cpp" \
+"${cxx}" ${cxx_opt} -DPYC_DISABLE_INSTANCE_EVAL_CACHE -std=c++17 -I"${tc_include}" -I"${out}" -o "${exe}" "${tools_dir}/soc_run.cpp" \
   > "${out}/build.log" 2>&1 || { tail -n 30 "${out}/build.log" >&2; pyc_die "driver build failed"; }
 
 cat <<EOF
