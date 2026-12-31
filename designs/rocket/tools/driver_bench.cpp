@@ -31,7 +31,7 @@ constexpr unsigned long long kVerdictOff = 0x100ull;
 Lane *g_lanes[8] = {};
 pyc::cpp::pycSyncMemNM<9, 8, 512, 1, 1, false> *g_mmio[8] = {};
 
-Lane *lane_of(unsigned long long off) { return g_lanes[7 - (off & 7u)]; }
+Lane *lane_of(unsigned long long off) { return g_lanes[off & 7u]; }
 unsigned char peek8(unsigned long long off) {
   return static_cast<unsigned char>(lane_of(off)->peekEntry(off >> 3));
 }
@@ -127,7 +127,7 @@ int main(int argc, char **argv) {
     unsigned long long voff = kVerdictOff;
     unsigned w = 0;
     for (int i = 3; i >= 0; --i)
-      w = (w << 8) | static_cast<unsigned char>(g_mmio[7 - ((voff + i) & 7u)]->peekEntry((voff + i) >> 3));
+      w = (w << 8) | static_cast<unsigned char>(g_mmio[((voff + i) & 7u)]->peekEntry((voff + i) >> 3));
     verdict_word = static_cast<int>(w);
     if (verdict_word == 1 || verdict_word == 2) break;
     if ((cycles & 255) == 0 && budget.tick(cycles)) {

@@ -119,13 +119,13 @@ CoreMark was not run to completion on the C++ model.
   byte-swapped. `build_boom.sh` takes the checkout from `FIR2PYC_DIR`, then
   `flows/fir2pyc` when it contains the change, and otherwise fetches the revision
   pinned in `designs/boom/spec.json` into `.pycircuit_out/boom/fir2pyc`. The
-  submodule stays at b0e4e58: with fir2pyc main at 682c22c (PR #61 merged) the
-  Rocket bench model fails in pycc with `PYC944 duplicate memory name in module`
-  for the byte lanes of `DCacheDataArray` (an `async_mem_nm` and a `sync_mem_nm`
-  receive the same lane name), and the Rocket drivers index the lanes in the
-  previous order. `make check` reports the gitlink behind fir2pyc main until
-  fir2pyc main is fixed and the bump is made with `driver_bench.cpp` and
-  `tb_rocket_bench.cpp` adapted.
+  submodule points at the fir2pyc that keeps the storage-op names of a module
+  unique (CISArch/fir2pyc PR #62; main at 682c22c names the unused write-only op
+  and the read op of a `DCacheDataArray` lane alike, which pycc rejects with
+  `PYC944 duplicate memory name in module`). With it `mem_1` is the low byte of
+  a word, so `designs/rocket/tools/driver_bench.cpp` and `tb_rocket_bench.cpp`
+  index the byte lanes by their offset in the word. The six Rocket bench cases
+  pass on both backends with the cycles measured before the change.
 - **pycc surface**: the pyCircuit C++ driver advances a cycle with one `dut.step()`, the
   cycle the generated models expose, as `designs/rocket/tools/driver_bench.cpp` does.
   Every `tick_sample()` counts as a rising edge, so the two-level `tick_sample` /

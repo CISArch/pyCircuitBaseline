@@ -27,10 +27,10 @@ Lane *g_lanes[8] = {};
 MmioLane *g_mmio[8] = {};
 
 unsigned char peek8(unsigned long long off) {
-  return static_cast<unsigned char>((*g_lanes[7 - (off & 7u)])[off >> 3]);
+  return static_cast<unsigned char>((*g_lanes[off & 7u])[off >> 3]);
 }
 void poke8(unsigned long long off, unsigned char v) {
-  (*g_lanes[7 - (off & 7u)])[off >> 3] = v;
+  (*g_lanes[off & 7u])[off >> 3] = v;
 }
 void poke32(unsigned long long off, unsigned v) {
   for (int i = 0; i < 4; ++i) poke8(off + i, (v >> (8 * i)) & 0xffu);
@@ -117,7 +117,7 @@ int main(int argc, char **argv) {
     unsigned w = 0;
     for (int i = 3; i >= 0; --i) {
       unsigned long long o = kVerdictOff + i;
-      w = (w << 8) | static_cast<unsigned char>((*g_mmio[7 - (o & 7u)])[o >> 3]);
+      w = (w << 8) | static_cast<unsigned char>((*g_mmio[o & 7u])[o >> 3]);
     }
     verdict_word = w;
     if (verdict_word == 1 || verdict_word == 2) break;
