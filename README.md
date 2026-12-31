@@ -105,7 +105,7 @@ export PYC_COMPILER_ROOT=/path/to/pyCircuit
 ```bash
 make boom-fir        # 设计源码 → BoomTrimHarness.stripped.fir（需 JDK 17 与 mill；也可用 BOOM_FIR 指定现成文件）
 make boom-gold       # firtool → Verilator golden
-make boom-build      # fir2pyc → pycc C++ 模型 + soc_run 驱动（需 fir2pyc PR #59，见 designs/boom/README.md）
+make boom-build      # fir2pyc → pycc C++ 模型 + soc_run 驱动（需 fir2pyc PR #61，见 designs/boom/README.md）
 make boom-verilog    # pycc Verilog 模型 + Verilator 驱动
 RISCV_GCC=riscv64-unknown-elf-gcc flows/scripts/run_boom_bench_case.sh --bench coremark --with-golden
 ```

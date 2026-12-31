@@ -94,8 +94,9 @@ halt address.
 
 - **fir2pyc**: the image loaders assume the byte lanes of the AXI4RAM are named by vector index
   (`mem_1` = `data[7:0]`). That naming and the BOOM clock/reset lowering come from
-  CISArch/fir2pyc PR #59. `build_boom.sh` takes the fir2pyc checkout from `FIR2PYC_DIR`
-  (default `flows/fir2pyc`) and stops when that fir2pyc predates the change.
+  CISArch/fir2pyc PR #61. `build_boom.sh` takes the fir2pyc checkout from `FIR2PYC_DIR`,
+  then `flows/fir2pyc` when it contains the change, and otherwise fetches the revision
+  pinned in `spec.json` into `.pycircuit_out/boom/fir2pyc`.
 - **pycc**: the generated models expose `eval()`, `tick_sample()` and `tick_commit()`, and the
   drivers advance one cycle with `tick_sample` / `tick_commit` on both levels of the clock wire.
   A pycc whose models expose `step()` counts every `tick_sample()` as a rising edge; with such a

@@ -32,6 +32,11 @@
     "produceFir": ".pycircuit_out/boom/fir/BoomTrimHarness.stripped.fir",
     "postProcess": "designs/boom/scripts/strip_fir.py removes printf, assume, assert, cover and the when blocks they leave empty"
   },
+  "fir2pyc": {
+    "repo": "https://github.com/CISArch/fir2pyc.git",
+    "revision": "a94dea79f3d4011757d257b9271c1c4487f03585",
+    "note": "The emit step needs the fir2pyc of CISArch/fir2pyc PR #61 (byte lanes named by vector index). flows/fir2pyc is used once it contains that change; until then this revision is fetched into .pycircuit_out/boom/fir2pyc."
+  },
   "expected": {
     "firrtlVersion": "3.3.0",
     "firPath": ".pycircuit_out/boom/fir/BoomTrimHarness.stripped.fir",

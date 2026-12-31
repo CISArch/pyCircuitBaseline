@@ -16,7 +16,8 @@
 # Usage: build_boom.sh [--out-dir DIR] [skip-emit] [skip-check] [skip-pycc]
 #   A skip word keeps the existing artifact of that stage.
 # Env: FIRTOOL            firtool 1.62.0 binary used by fir2pyc
-#      FIR2PYC_DIR        fir2pyc checkout (default: flows/fir2pyc); needs CISArch/fir2pyc PR #59
+#      FIR2PYC_DIR        fir2pyc checkout (default: flows/fir2pyc, else the revision
+#                         pinned in designs/boom/spec.json)
 #      BOOM_FIR           prebuilt stripped FIRRTL (default: generated from the sources on first use)
 #      PYC_OPT_LOGIC_DEPTH pycc --logic-depth (default 1024)
 #      PYC_OPT_CXX_OPT     driver optimization flags (default -O1)
@@ -34,7 +35,7 @@ usage: build_boom.sh [--out-dir DIR] [skip-emit] [skip-check] [skip-pycc]
   skip-emit / skip-check / skip-pycc   keep the existing artifact of that stage
 env:
   FIRTOOL            firtool 1.62.0 used by fir2pyc
-  FIR2PYC_DIR        fir2pyc checkout (default: flows/fir2pyc), needs fir2pyc PR #59
+  FIR2PYC_DIR        fir2pyc checkout (default: see the header)
   BOOM_FIR           prebuilt stripped FIRRTL (default: generated from the sources on first use)
   PYC_OPT_LOGIC_DEPTH pycc --logic-depth (default 1024)
   PYC_OPT_CXX_OPT     driver optimization flags (default -O1)
@@ -59,13 +60,7 @@ pyc_find_pycc
 tc_root="${PYC_TOOLCHAIN_ROOT:-$(pyc_toolchain_root 2>/dev/null || true)}"
 tc_include="${tc_root}/include"
 [[ -f "${tc_include}/cpp/pyc_sim.hpp" ]] || pyc_die "pycircuit runtime headers not found (set PYC_TOOLCHAIN_ROOT)"
-f2p_dir="${FIR2PYC_DIR:-${PYC_ROOT_DIR}/flows/fir2pyc}"
-[[ -f "${f2p_dir}/src/fir2pyc/cli.py" ]] || pyc_die "missing fir2pyc (git submodule update --init, or set FIR2PYC_DIR)"
-# The image loaders assume fir2pyc names the byte lanes of a vector memory by vector index
-# (mem_1 = data[7:0]); fir2pyc before CISArch/fir2pyc PR #59 numbered them in emission order
-# and an image loaded this way comes out byte-swapped.
-grep -q '_mem_field_op_name' "${f2p_dir}/src/fir2pyc/lower.py" \
-  || pyc_die "fir2pyc at ${f2p_dir} lacks the BOOM lane naming (CISArch/fir2pyc PR #59); set FIR2PYC_DIR"
+f2p_dir="$(pyc_boom_fir2pyc)" || pyc_die "fir2pyc with the BOOM lane naming is not available (set FIR2PYC_DIR)"
 tools_dir="${PYC_ROOT_DIR}/designs/boom/tools"
 fir="$(pyc_boom_fir)"
 logic_depth="${PYC_OPT_LOGIC_DEPTH:-1024}"

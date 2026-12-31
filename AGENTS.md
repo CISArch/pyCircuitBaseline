@@ -54,9 +54,10 @@
 - BOOM 基准走 `flows/scripts/run_boom_bench_case.sh --bench <name>`：镜像与 Rocket 基准同取自
   `workload/benchmarks`（`lib.sh` 的 `pyc_build_bench_image`），由 `designs/boom/tools/bench_image.py`
   改写成 BOOM 驱动可加载的形式，各后端在时间预算内运行并输出 `AUTO_PERF_RESULT`。
-- BOOM 流程（`flows/scripts/build_boom.sh`）要求含 PR #59 的 fir2pyc（字节 lane 按向量下标命名）；
-  `FIR2PYC_DIR` 可指向仓库外的 checkout。把 `flows/fir2pyc` 升到该版本时，Rocket 的
-  AXI4RAM lane 命名随之改变，`designs/rocket/tools` 中驱动与 tb 的 lane 映射必须同步修改并复测。
+- BOOM 流程（`flows/scripts/build_boom.sh`）要求含 fir2pyc PR #61 的 fir2pyc（字节 lane 按向量下标
+  命名）：先取 `FIR2PYC_DIR`，其次含该改动的 `flows/fir2pyc`，否则按 `designs/boom/spec.json` 固定的
+  版本检出到 `.pycircuit_out/boom/fir2pyc`。把 `flows/fir2pyc` 升到该版本时，Rocket 的 AXI4RAM lane
+  命名随之改变，`designs/rocket/tools` 中驱动与 tb 的 lane 映射必须同步修改并复测。
 
 ## 开发规则（沿用 pyCircuit 仓库内规则）
 

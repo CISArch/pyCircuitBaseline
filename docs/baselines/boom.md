@@ -77,12 +77,12 @@ carries the cycles from reset release to the verdict. The plusargs are listed in
 ## Verification
 
 Toolchain: pycc from pyCircuit 797a6e9d (LLVM 19.1.7), fir2pyc with
-CISArch/fir2pyc PR #59, firtool 1.62.0, Verilator 5.050; one process per model.
+CISArch/fir2pyc PR #61, firtool 1.62.0, Verilator 5.050; one process per model.
 The images are the default bench images (`workload/benchmarks`, CoreMark 4
 iterations, mm 24x24x4).
 
 Golden and pyCircuit Verilog agree on the six bench cases: the same cycle count from
-reset release to the fetch of the halt address and the pass verdict.
+reset release to the fetch of the halt address and the pass verdict. The cycles are the same with fir2pyc PR #61 and a current pycc.
 
 | Case | Cycles to halt | Golden | pyCircuit Verilog |
 | --- | ---: | --- | --- |
@@ -96,8 +96,9 @@ reset release to the fetch of the halt address and the pass verdict.
 Wall time for the six cases: golden 49 s, pyCircuit Verilog 81 s. Build time:
 golden about 1 min; pycc Verilog and Verilator 2 min 45 s.
 
-Build time of the C++ model: `build_boom.sh` 35 min 30 s end to end (`fir2pyc emit` 5.5 min,
-`g++ -O1` about 29 min).
+Build time of the C++ model with pycc from pyCircuit 797a6e9d: `build_boom.sh` 35 min 30 s end to
+end (`fir2pyc emit` 5.5 min, `g++ -O1` about 29 min). With a pycc from a current dev the
+emit alone takes about 13 minutes.
 
 The pyCircuit C++ model (`g++ -O1`, about 0.5 kcycles/s, 2.2 GB resident) is about a
 hundred times slower than the Verilator models, so the bench cases report the cycles
@@ -105,15 +106,16 @@ reached within the budget (`completed: false`).
 
 ## Requirements
 
-- **fir2pyc** with CISArch/fir2pyc PR #59. The drivers load the image into the
+- **fir2pyc** with CISArch/fir2pyc PR #61. The drivers load the image into the
   AXI4RAM byte lanes assuming `mem_1` holds `data[7:0]`; fir2pyc before that
   change named the lanes in emission order (MSB lane first) and the image came out
-  byte-swapped. `build_boom.sh` reads the checkout from `FIR2PYC_DIR` (default
-  `flows/fir2pyc`) and stops when that fir2pyc lacks the change. The submodule
-  is not moved to PR #59 here: the same change renames the Rocket AXI4RAM lanes,
-  and `designs/rocket/tools/driver_bench.cpp` and `tb_rocket_bench.cpp` map
-  `mem_1` to the MSB lane, so moving it needs those two drivers adapted and the
-  Rocket bench re-run.
+  byte-swapped. `build_boom.sh` takes the checkout from `FIR2PYC_DIR`, then
+  `flows/fir2pyc` when it contains the change, and otherwise fetches the revision
+  pinned in `designs/boom/spec.json` into `.pycircuit_out/boom/fir2pyc`. The
+  submodule is not moved to PR #61 here: the same change renames the Rocket
+  AXI4RAM lanes, and `designs/rocket/tools/driver_bench.cpp` and
+  `tb_rocket_bench.cpp` map `mem_1` to the MSB lane, so moving it needs those
+  two drivers adapted and the Rocket bench re-run.
 - **pycc surface**: the drivers advance a cycle with `tick_sample()` and
   `tick_commit()` on both levels of the clock wire. A pycc whose models expose
   `step()` counts every `tick_sample()` as a rising edge; with it, advance the
