@@ -10,7 +10,7 @@
   pyCircuit checkout（见 `flows/scripts/lib.sh`）。
 - 本库存放的是 **CPU baseline** 内容：多颗 core 的设计/参考模型、对拍与性能
   工具、测试、文档。编译器改动不在此存放快照：已进 pyCircuit 分支的引用分支，
-  未进分支的以补丁形式挂在对应设计下（如 `designs/boom/patches/`）。
+  未进分支的以补丁形式挂在对应设计下。
 
 ## 目录职责
 
@@ -30,10 +30,9 @@
 - `flows/tools/verify_*.py`、`summarize_*.py` — 对拍器与性能汇总器（纯 Python）。
 - `tests/` — pytest 测试。
 - 编译器改动 — 本库**不保留编译器源码快照**（原 `compiler-deps/` 已移除）。本库依赖的
-  两处编译器改动：① `pyc-check-cpu-contract` pass（含 `Passes.h` 声明、CMake 与
-  `pycc.cpp` 注册）在 pyCircuit 分支 `riscv_cpu_demo_impl`（尖端 `f7a1020e`）；
-  ② imported BOOM 的工具链补丁在 `designs/boom/patches/`。要用到时回到 pyCircuit
-  checkout 应用并回归。
+  编译器改动 `pyc-check-cpu-contract` pass（含 `Passes.h` 声明、CMake 与
+  `pycc.cpp` 注册）在 pyCircuit 分支 `riscv_cpu_demo_impl`（尖端 `f7a1020e`）。要用到时
+  回到 pyCircuit checkout 应用并回归。
 - `tools/check_submodules.py` — 子模块一致性 + 环境自检，已接入 `make check`。
 
 ## 子模块与环境

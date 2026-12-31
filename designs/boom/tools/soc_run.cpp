@@ -127,11 +127,8 @@ int main(int argc, char **argv) {
   int rc = 3;
   auto t0 = std::chrono::steady_clock::now();
 
-  // One cycle: pyCircuit tick protocol (runtime/cpp/pyc_tb.hpp Testbench::tick): every half
-  // period calls tick_sample() so each module's _pyc_clk_prev tracks the level, otherwise no
-  // posedge is ever seen after the first one.
-  //   low:  comb settle -> tick_sample (negedge bookkeeping)
-  //   high: tick_sample (posedge: registers commit) -> tick_commit -> comb settle
+  // One cycle: dut.step(), the single-call cycle the generated models expose (evaluate,
+  // sample the clock edge, commit, evaluate), as designs/rocket/tools/driver_bench.cpp does.
   // Optional first-divergence diagnostic: one line per cycle with the top-level AXI AR request
   // (valid, addr), the only micro-architectural event visible from outside the core. Diffing the
   // golden and DUT traces locates the first cycle at which the two models disagree.
@@ -166,8 +163,7 @@ int main(int argc, char **argv) {
 
   auto step = [&](int reset) {
     dut.reset = pyc::cpp::Wire<1>{(uint64_t)reset};
-    dut.clock = pyc::cpp::Wire<1>{0}; dut.eval(); dut.tick_sample(); dut.tick_commit();
-    dut.clock = pyc::cpp::Wire<1>{1}; dut.tick_sample(); dut.tick_commit(); dut.eval();
+    dut.step();
     cyc++;
     if (f1f && !reset && cyc >= f1_begin && cyc < f1_end) {
       // Frontend fetch-data probe. Walks the instruction bytes from the ICache response through

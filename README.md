@@ -25,7 +25,7 @@ pyCircuitBaseline/
 ├── designs/                     # 各 core 的 pyCircuit 设计 + tb + programs + tools
 │   ├── rocket/                 # 【生成入口】由 flows/fir2pyc 从 designs/rocket/rocketchip 生成；
 │   │                           #   当前仅 README.md + spec.json 契约（P3 落地生成）
-│   └── boom/                   # imported BOOM（fir2pyc 导入；golden / C++ / Verilog 模型与程序套件）；patches/ = 旧工具链补丁
+│   └── boom/                   # imported BOOM（fir2pyc 导入；golden / C++ / Verilog 模型）
 ├── flows/
 │   ├── scripts/run_*.sh        # 各 core 的生成/编译/对拍/性能入口
 │   └── tools/                  # verify_* 对拍器 + summarize_* 性能汇总器

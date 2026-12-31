@@ -98,11 +98,18 @@ golden about 1 min; pycc Verilog and Verilator 2 min 45 s.
 
 Build time of the C++ model with pycc from pyCircuit 797a6e9d: `build_boom.sh` 35 min 30 s end to
 end (`fir2pyc emit` 5.5 min, `g++ -O1` about 29 min). With a pycc from a current dev the
-emit alone takes about 13 minutes.
+emit alone takes about 13 minutes and `g++ -O1` about 15 minutes.
 
-The pyCircuit C++ model (`g++ -O1`, about 0.5 kcycles/s, 2.2 GB resident) is about a
-hundred times slower than the Verilator models, so the bench cases report the cycles
-reached within the budget (`completed: false`).
+The pyCircuit C++ model (`g++ -O1`, 0.3 to 0.6 kcycles/s) is about a hundred times slower
+than the Verilator models, so with the default budget the bench cases report the cycles
+reached when the budget runs out (`completed: false`). Run to completion with a larger
+budget, the C++ model built with a current pycc passes median, multiply, mm and dhrystone
+at the cycle counts of the table above. qsort passes at 245,447 cycles against 246,703 on
+the Verilator models: the traces of the valid memory read requests (`+artrace`) agree up
+to the 109th request; at cycle 6363 the golden model reads 0x8000a1c0 again, which the
+C++ model does not read there, and makes eight more requests in total. The cause is not
+identified; the same cycle count comes from the C++ model built with pycc 797a6e9d.
+CoreMark was not run to completion on the C++ model.
 
 ## Requirements
 
@@ -116,77 +123,7 @@ reached within the budget (`completed: false`).
   AXI4RAM lanes, and `designs/rocket/tools/driver_bench.cpp` and
   `tb_rocket_bench.cpp` map `mem_1` to the MSB lane, so moving it needs those
   two drivers adapted and the Rocket bench re-run.
-- **pycc surface**: the drivers advance a cycle with `tick_sample()` and
-  `tick_commit()` on both levels of the clock wire. A pycc whose models expose
-  `step()` counts every `tick_sample()` as a rising edge; with it, advance the
-  clock with `dut.step()` once per cycle as `designs/rocket/tools/driver_bench.cpp`
-  does.
-
-## Legacy Dhrystone harness
-
-The files `designs/boom/tools/driver_boom_dhry.cpp`, `tb/tb_boom_dhry.v` and
-`programs/dhrystone*.img` belong to the earlier single-program harness for a
-hierarchical model whose `tohost` sits at 0x1000. Its one-shot entry
-(`run_boom_dhry.sh`) was removed together with the toolchain it depended on;
-the records below are kept for reference. They describe that harness on its own
-toolchain: with the flow above, the `dhrystone` bench case runs to completion on
-all three models (see the table above).
-
-Toolchain ruling: the only all-green pycc for this design is the
-`pyCircuit-ext-module-v2/build/bin` tree (ext-module feature branch; its
-uncommitted fixes are frozen as the reference patch
-`designs/boom/patches/boom-v2-wake-graph-holes.patch`). The patch adds wake
-edges for implicit external SSA captures in `CombDepGraph.cpp` and disables
-`runRetimePipelines` in `StateOptimizePass.cpp`. It no longer applies cleanly
-to the ext-module tip (`git apply --check` fails at `StateOptimizePass.cpp:51`
-on 2402f5c5, checked 2026-12-25) and has to be merged by hand. The dev-tree
-toolchain rejects the pass pipeline (evidence in `designs/boom/out/BUILD_LOG.md`).
-
-Known product pitfalls (both handled inside `run_boom_dhry.sh`):
-
-- The generated `CLINTClockSinkDomain` declares a port wire `tick` that
-  collides with the emitted `tick()` alias method. The script applies an
-  idempotent in-place rename of that alias to `pyc_tick()` (2 lines) after
-  emit; a regenerated cpp always needs the same patch.
-- Includes: only `-I <v2>/runtime` (single root). The install-tree headers
-  ship an older template-based `pyc_state_loop.hpp` that does not match the
-  generated code, and the checked-in `libpyc4_runtime.a` is a stub, so
-  `pyc_runtime.cpp` is co-compiled instead of linked.
-
-### Diagnosis status
-
-**Verified working** (Verilog model, `pycc --emit=verilog`, netlist built from
-this fir; probes sample the model's internal ports):
-
-| Program | Shape | Result |
-|---|---|---|
-| `t3` | 40 x 32-bit `addi` + self-loop | PC steps 8 (2 commits/cycle), 182 commits @1500 cycles |
-| `c1` | 60 x compressed `c.addi` + self-loop | slot0 PC 0x00/0x04/..., slot1 PC 0x02/0x06/... (2-byte stride) |
-| `c2` | 200 x compressed (crosses 6+ cache lines) | runs past 0x800000dc, correct |
-| `m2` | compressed + 32-bit mixed | PC alternates +2/+4 exactly, correct |
-
-So front-end fetch, RVC expansion, dual-slot commit packing, cache-line crossing,
-and mixed instruction widths all behave correctly.
-
-**Blocking divergence** — any CSR instruction deadlocks the pipeline:
-
-- `csrrwi x0, mstatus, 2`, `csrrw`, `csrrs` (read-only) and `csrrwi x0, mtvec, 0`
-  all behave identically: the instruction commits once, then the machine stops.
-- Root cause chain, measured cycle by cycle on a minimal image:
-  the CSR write legitimately carries `flush_on_commit=1` (decode.scala:533);
-  the ROB therefore raises `io.flush.valid` at the commit cycle, and the
-  core registers it into `io.ifu.redirect.val`/`_flush` one cycle later
-  (core.scala:427-429), computing `redirect_pc = FTQ_head_pc + pc_lob + width`
-  (core.scala:442-445).
-- The golden (firtool) netlist redirects to `0x8000000c` for the same image;
-  this model redirects to `0x00000004`, because the FTQ read response used that
-  cycle is 0. The FTQ read index at that cycle is `0` here vs `2` in the golden.
-- Everything else in the two runs is identical (flush cycle, redirect cycle,
-  index sequence on every other cycle), so the divergence is a single-cycle
-  value of the core-level `arb_ftq_reqs` aggregation.
-
-Consequence: Dhrystone's startup writes `mstatus`, so it stops after 17 commits
-at `0x80000040` instead of running to completion.
-
-**Reference behaviour** (firtool netlist, same image): `done=1`, 142934 cycles,
-halt at `0x80001634`.
+- **pycc surface**: the pyCircuit C++ driver advances a cycle with one `dut.step()`, the
+  cycle the generated models expose, as `designs/rocket/tools/driver_bench.cpp` does.
+  Every `tick_sample()` counts as a rising edge, so the two-level `tick_sample` /
+  `tick_commit` stepping of older models runs two cycles per iteration here.
