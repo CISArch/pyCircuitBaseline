@@ -119,10 +119,13 @@ CoreMark was not run to completion on the C++ model.
   byte-swapped. `build_boom.sh` takes the checkout from `FIR2PYC_DIR`, then
   `flows/fir2pyc` when it contains the change, and otherwise fetches the revision
   pinned in `designs/boom/spec.json` into `.pycircuit_out/boom/fir2pyc`. The
-  submodule is not moved to PR #61 here: the same change renames the Rocket
-  AXI4RAM lanes, and `designs/rocket/tools/driver_bench.cpp` and
-  `tb_rocket_bench.cpp` map `mem_1` to the MSB lane, so moving it needs those
-  two drivers adapted and the Rocket bench re-run.
+  submodule stays at b0e4e58: with fir2pyc main at 682c22c (PR #61 merged) the
+  Rocket bench model fails in pycc with `PYC944 duplicate memory name in module`
+  for the byte lanes of `DCacheDataArray` (an `async_mem_nm` and a `sync_mem_nm`
+  receive the same lane name), and the Rocket drivers index the lanes in the
+  previous order. `make check` reports the gitlink behind fir2pyc main until
+  fir2pyc main is fixed and the bump is made with `driver_bench.cpp` and
+  `tb_rocket_bench.cpp` adapted.
 - **pycc surface**: the pyCircuit C++ driver advances a cycle with one `dut.step()`, the
   cycle the generated models expose, as `designs/rocket/tools/driver_bench.cpp` does.
   Every `tick_sample()` counts as a rising edge, so the two-level `tick_sample` /

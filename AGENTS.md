@@ -55,8 +55,10 @@
   改写成 BOOM 驱动可加载的形式，各后端在时间预算内运行并输出 `AUTO_PERF_RESULT`。
 - BOOM 流程（`flows/scripts/build_boom.sh`）要求含 fir2pyc PR #61 的 fir2pyc（字节 lane 按向量下标
   命名）：先取 `FIR2PYC_DIR`，其次含该改动的 `flows/fir2pyc`，否则按 `designs/boom/spec.json` 固定的
-  版本检出到 `.pycircuit_out/boom/fir2pyc`。把 `flows/fir2pyc` 升到该版本时，Rocket 的 AXI4RAM lane
-  命名随之改变，`designs/rocket/tools` 中驱动与 tb 的 lane 映射必须同步修改并复测。
+  版本检出到 `.pycircuit_out/boom/fir2pyc`。`flows/fir2pyc` 暂时停在 b0e4e58：fir2pyc main（682c22c）
+  让 Rocket bench 模型在 pycc 报 `PYC944 duplicate memory name in module`（`DCacheDataArray` 的字节
+  lane 在 `async_mem_nm` 与 `sync_mem_nm` 上同名），且 Rocket 驱动按旧顺序取 lane；fir2pyc 修好后再
+  升级子模块并同步修改 `designs/rocket/tools` 的 `driver_bench.cpp` 与 `tb_rocket_bench.cpp`。
 
 ## 开发规则（沿用 pyCircuit 仓库内规则）
 
