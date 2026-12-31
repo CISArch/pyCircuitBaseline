@@ -26,6 +26,8 @@
 #include <fstream>
 #include <string>
 
+#include "bench_case.hpp"
+
 static VSocTop *top;
 
 // fir2pyc lowers AXI4RAM.mem (UInt<8>[8], 2^25 words) into 8 byte-wide memories. The live
@@ -73,6 +75,8 @@ int main(int argc, char **argv) {
   const char *dump = plusarg(argc, argv, "+sig_dump");
   const char *hex = plusarg(argc, argv, "+memhex");
   if (!hex) { fprintf(stderr, "need +memhex=<image>\n"); return 4; }
+  BenchCase bench;
+  bench.init((s = plusarg(argc, argv, "+case")) ? s : "bench", "verilator");
 
   top = new VSocTop;
   top->clock = 0; top->reset = 1;
@@ -108,8 +112,10 @@ int main(int argc, char **argv) {
   for (int i = 0; i < reset_cycles; i++) step(1);
   for (uint64_t i = 0; i < maxcycles; i++) {
     step(0);
+    if (bench.tick(cyc)) { rc = 3; break; }
     top->clock = 0; top->eval();
-    uint64_t tohost = peek_word(tohost_word);
+    uint64_t tohost = BenchCase::halt(top->arvalid_o != 0, top->araddr_o);
+    if (!tohost) tohost = peek_word(tohost_word);
     if (!tohost) continue;
     bool ok = tohost == 1;
     end_cyc = cyc;
@@ -128,10 +134,14 @@ int main(int argc, char **argv) {
     printf("RESULT: %s — %llu cycles after reset release to tohost, %llu cycles total, %u words scanned, %d non-zero, %.1f kcycles/s (model)\n",
            ok ? "PASS" : "FAIL(code)", (unsigned long long)(end_cyc - reset_cycles), (unsigned long long)cyc, sig_words, nonzero,
            cyc / secs / 1000.0);
+    bench.report(end_cyc - reset_cycles, true, ok);
     rc = ok ? 0 : 2;
     break;
   }
-  if (rc == 3) printf("RESULT: TIMEOUT — tohost still 0 after %llu cycles\n", (unsigned long long)maxcycles);
+  if (rc == 3) {
+    printf("RESULT: TIMEOUT — tohost still 0 after %llu cycles\n", (unsigned long long)maxcycles);
+    bench.report(cyc - reset_cycles, false, false);
+  }
   top->final();
   delete top;
   return rc;

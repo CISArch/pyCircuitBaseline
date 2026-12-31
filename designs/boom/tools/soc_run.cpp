@@ -21,6 +21,8 @@
 #include <string>
 #include <vector>
 
+#include "bench_case.hpp"
+
 using Dut = pyc::gen::BoomTrimHarness;
 // fir2pyc lowers FIRRTL `smem` to pyc.sync_mem_nm (registered read, read_mode=forward);
 // MEM_KIND 1 selects pyc.async_mem_nm (combinational read of the registered address) for a
@@ -109,6 +111,8 @@ int main(int argc, char **argv) {
   const char *dump = plusarg(argc, argv, "+sig_dump");
   const char *hex = plusarg(argc, argv, "+memhex");
   if (!hex) { fprintf(stderr, "need +memhex=<image>\n"); return 4; }
+  BenchCase bench;
+  bench.init((s = plusarg(argc, argv, "+case")) ? s : "bench", "cpp");
 
   Dut dut;
   MainMem mm(dut);
@@ -291,7 +295,9 @@ int main(int argc, char **argv) {
   for (int i = 0; i < reset_cycles; i++) step(1);
   for (uint64_t i = 0; i < maxcycles; i++) {
     step(0);
-    uint64_t tohost = mm.peek(tohost_word);
+    if (bench.tick(cyc)) { rc = 3; break; }
+    uint64_t tohost = BenchCase::halt(dut.iomem_arvalid.value() != 0, dut.iomem_araddr.value());
+    if (!tohost) tohost = mm.peek(tohost_word);
     if (!tohost) continue;
     bool ok = tohost == 1;
     end_cyc = cyc;
@@ -310,6 +316,7 @@ int main(int argc, char **argv) {
     double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     printf("RESULT: %s — %llu cycles after reset release to tohost, %llu cycles total, %u words scanned, %d non-zero, %.1f kcycles/s (model)\n",
            ok ? "PASS" : "FAIL(code)", (unsigned long long)(end_cyc - reset_cycles), (unsigned long long)cyc, sig_words, nonzero, cyc / secs / 1000.0);
+    bench.report(end_cyc - reset_cycles, true, ok);
     rc = ok ? 0 : 2;
     break;
   }
@@ -317,6 +324,9 @@ int main(int argc, char **argv) {
   if (robf) fclose(robf);
   if (ftq_file) fclose(ftq_file);
   if (f1f) fclose(f1f);
-  if (rc == 3) printf("RESULT: TIMEOUT — tohost still 0 after %llu cycles\n", (unsigned long long)maxcycles);
+  if (rc == 3) {
+    printf("RESULT: TIMEOUT — tohost still 0 after %llu cycles\n", (unsigned long long)maxcycles);
+    bench.report(cyc - reset_cycles, false, false);
+  }
   return rc;
 }

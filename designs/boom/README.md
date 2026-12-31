@@ -1,7 +1,8 @@
 # designs/boom — imported BOOM (BoomTrimHarness) via fir2pyc → pycc
 
 `BoomTrimHarness` (MediumBOOM on the RocketChip `ExampleRocketSystem` perimeter) is elaborated
-from the pinned upstream sources and built into three models that run one bare-metal program suite:
+from the pinned upstream sources and built into three models that run the RV64 bench cases of
+`workload/benchmarks`, the same images the Rocket bench cases run:
 
 | Model | Path | Binary |
 | --- | --- | --- |
@@ -17,7 +18,8 @@ from the pinned upstream sources and built into three models that run one bare-m
 | `scala/` | trim harness: `BoomTrimHarness`, `MediumBoomTrimConfig` and the `ElaborateMain` entry point |
 | `scripts/strip_fir.py` | removes the printf / assert / assume / cover statements (and the `when` blocks they emptied) from the elaborated FIRRTL; no logic line differs |
 | `spec.json` | design contract: pinned revisions, toolchain and the sha256 the generated FIRRTL must have |
-| `programs/soc/<name>.hex` | program suite for the three models: `readmemh` format, one 64-bit little-endian word per line, `@<word index>` to skip gaps; `tohost` is the word at 0x80010000 (index 8192) and a program ends by writing a non-zero value there (1 = pass) |
+| `tools/bench_image.py` | turns a bench image of `workload/benchmarks` into the `readmemh` file the drivers load (see Bench cases) |
+| `tools/bench_case.hpp` | halt-address detection, wall-clock budget and `AUTO_PERF_RESULT` line of the bench cases |
 | `tools/soc_run.cpp` | pyCircuit C++ driver |
 | `tools/gold_run.cpp` | golden driver (Verilator) |
 | `tools/dut_verilog_run.cpp` | pyCircuit Verilog driver (Verilator) |
@@ -69,22 +71,24 @@ failed, 3 on timeout and 4 on a usage error:
 Keep the default `+tail`: the dump is taken after those extra cycles so that write-back caches
 have flushed their dirty lines to main memory.
 
-```bash
-B=.pycircuit_out/boom; P=designs/boom/programs/soc
-$B/gold/gold_run +memhex=$P/b_multiply.hex
+## Bench cases
 
-mkdir -p results/gold results/dut sig/dut
-flows/scripts/run_boom_suite.sh $B/gold/gold_run results/gold '+sig_dump=sig/gold_{}.sig'
-cp sig/gold_*.sig sig/dut/
-flows/scripts/run_boom_suite.sh $B/soc_run results/dut '+sig_dump=sig/dut/dut_{}.sig'
-flows/scripts/compare_boom_results.sh results/gold results/dut sig/dut
+```bash
+RISCV_GCC=riscv64-unknown-elf-gcc flows/scripts/run_boom_bench_case.sh --bench coremark --with-golden
 ```
 
-`run_boom_suite.sh <runner> <outdir> [+plusargs...]` runs every image under `programs/soc`
-(`BENCHES=` overrides the list, `TMO=` the per-program timeout) and writes
-`<outdir>/<name>.log` plus `<outdir>/summary.tsv`. `compare_boom_results.sh [gold] [dut] [sig]`
-prints status, cycles and non-zero word counts for both sides and whether the two memory dumps
-are byte-identical.
+`flows/scripts/run_boom_bench_case.sh --bench <dhrystone|coremark|mm|multiply|qsort|median>` runs
+the `workload/benchmarks` image `run_rocket_bench_case.sh` builds for the same case on the
+pyCircuit C++ and pyCircuit Verilog models; `--with-golden` adds the golden model. The image
+needs `RISCV_GCC`. Every backend gets the wall-clock budget `PYC_CASE_BUDGET_MS` and prints an
+`AUTO_PERF_RESULT` line; a run that does not finish in time reports the cycles it reached
+(`completed: false`).
+
+The bench programs end by jumping to a halt address. The drivers end a run at the first
+instruction fetch of that address, which they see on the memory read channel of the harness
+(0x80007F00 passes, 0x80007E00 fails). Dhrystone does not jump there: `tools/bench_image.py`
+moves its verdict store into main memory and turns its `ebreak` into a jump to the passing
+halt address.
 
 ## Requirements
 

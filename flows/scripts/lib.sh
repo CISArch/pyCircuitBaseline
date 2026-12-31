@@ -320,3 +320,67 @@ pyc_build_model() {
   fi
   pyc_die "pyc_build_model: no hand-written tb for design '${name}' (only rocket is wired)"
 }
+
+# Build one RV64 bench image from workload/benchmarks into OUT/<bench>.{img,elf};
+# median is compiled here so MEDIAN_REPEAT is a parameter instead of a source edit.
+# Returns non-zero when the build fails.
+pyc_build_bench_image() {
+  local bench="$1" img_dir="$2"
+  local bench_root="${PYC_ROOT_DIR}/workload/benchmarks"
+  local gcc objcopy iterations mm_n mm_r
+  iterations="${PYC_OPT_BENCH_ITERATIONS:-4}"
+  mm_n="${PYC_OPT_MM_N:-24}"
+  mm_r="${PYC_OPT_MM_R:-4}"
+  mkdir -p "${img_dir}"
+  if [[ "${bench}" == "median" ]]; then
+    gcc="${RISCV_GCC:?set RISCV_GCC to riscv64-unknown-elf-gcc}"
+    objcopy="$(echo "${gcc}" | sed 's/gcc$/objcopy/')"
+    local arch=(-march=rv64ima_zicsr -mabi=lp64 -mcmodel=medany)
+    local flags=(-O2 -ffreestanding -fno-builtin -nostdlib -nostartfiles
+           -fno-strict-aliasing -DNDEBUG -I "${bench_root}/rv32/common")
+    local bench_prog="${bench_root}/rocket64/bench"
+    mkdir -p "${img_dir}/src/median"
+    cp "${bench_root}/rv32/median/median_main.c" "${img_dir}/src/median/"
+    "${gcc}" "${arch[@]}" "${flags[@]}" -DMEDIAN_REPEAT="${PYC_OPT_MEDIAN_REPEAT:-4}" \
+      -I "${bench_prog}/dataset/median" -I "${bench_root}/rv32/median" \
+      "${img_dir}/src/median/median_main.c" "${bench_root}/rv32/median/median.c" \
+      -T "${bench_prog}/link.ld" "${bench_prog}/start.S" \
+      "${bench_root}/rv32/common/runtime.c" -o "${img_dir}/median.elf" || return 1
+    "${objcopy}" -O binary "${img_dir}/median.elf" "${img_dir}/median.img" || return 1
+  else
+    "${bench_root}/scripts/build_rocket64.sh" --bench "${bench}" --out "${img_dir}" \
+      --iterations "${iterations}" --mm-n "${mm_n}" --mm-r "${mm_r}" --runs 1000 || return 1
+    if [[ "${bench}" == "dhrystone" && -f "${img_dir}/dhrystone64.img" ]]; then
+      mv "${img_dir}/dhrystone64.img" "${img_dir}/dhrystone.img"
+      mv "${img_dir}/dhrystone64.elf" "${img_dir}/dhrystone.elf"
+    fi
+  fi
+}
+
+# Run one backend of a bench case under a wall-clock budget and emit its result.
+# The outer timeout is only a safety net; the driver/tb exits at its budget.
+pyc_run_case_backend() {  # <case> <backend> <log> <outer_timeout_s> <budget_ms> <warmup_ms> <cmd...>
+  local case_name="$1" backend="$2" log="$3" outer_timeout="$4" budget_ms="$5" warmup_ms="$6"
+  shift 6
+  local start_ms end_ms rc elapsed status
+  start_ms="$(date +%s%3N)"
+  PYC_CASE_BUDGET_MS="${budget_ms}" PYC_CASE_WARMUP_MS="${warmup_ms}" \
+    timeout --signal=TERM --kill-after=5s "${outer_timeout}s" "$@" >"${log}" 2>&1
+  rc=$?
+  end_ms="$(date +%s%3N)"
+  cat "${log}"
+  if [[ "${rc}" -eq 124 || "${rc}" -eq 137 ]]; then
+    elapsed=$(( (end_ms - start_ms) / 1000 ))
+    pyc_emit_result "${case_name}" "${backend}" timeout "" "${elapsed}" "" \
+      "outer_timeout_${outer_timeout}s" false 0
+    return 2
+  fi
+  if ! grep -q 'AUTO_PERF_RESULT' "${log}"; then
+    pyc_emit_result "${case_name}" "${backend}" fail "" "" "" "driver_exit_${rc}" false 0
+    return 1
+  fi
+  status="$(sed -n 's/.*"status":"\([^"]*\)".*/\1/p' "${log}" | tail -n 1)"
+  [[ "${status}" == "fail" ]] && return 1
+  return 0
+}
+

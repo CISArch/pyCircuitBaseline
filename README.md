@@ -9,7 +9,7 @@ pyCircuit **测试基线库**——基于 pyCircuit DSL 的 RISC-V CPU 核基线
 | baseline | 流水线 / ISA | 说明 |
 |---|---|---|
 | rocketchip | RV64IMA+Zicsr | `designs/rocket/` 为 fir2pyc 生成入口（P3）；手写实现已随 soc_vn 一并移除 |
-| boom | imported (fir2pyc) / RV64 | imported BOOM (MediumBoomTrim) via fir2pyc：golden / pyCircuit C++ / pyCircuit Verilog 三模型共用一套裸机程序（`designs/boom/programs/soc`） |
+| boom | imported (fir2pyc) / RV64 | imported BOOM (MediumBoomTrim) via fir2pyc：golden / pyCircuit C++ / pyCircuit Verilog 三模型运行 `workload/benchmarks` 的基准程序（与 Rocket 基准同一组镜像） |
 
 每个 core 目录（`designs/<core>/`）包含：pyCircuit 设计（`build()`
 入口）、手写/官方参考、tb、programs 与该核的对拍/性能工具。
@@ -107,10 +107,11 @@ make boom-fir        # 设计源码 → BoomTrimHarness.stripped.fir（需 JDK 1
 make boom-gold       # firtool → Verilator golden
 make boom-build      # fir2pyc → pycc C++ 模型 + soc_run 驱动（需 fir2pyc PR #59，见 designs/boom/README.md）
 make boom-verilog    # pycc Verilog 模型 + Verilator 驱动
-flows/scripts/run_boom_suite.sh .pycircuit_out/boom/gold/gold_run results/gold
+RISCV_GCC=riscv64-unknown-elf-gcc flows/scripts/run_boom_bench_case.sh --bench coremark --with-golden
 ```
 
-三个模型共用 `designs/boom/programs/soc/` 下的 13 个程序；细节与验证记录见
+基准程序与 Rocket 基线相同（`workload/benchmarks` 的 dhrystone、coremark、mm、multiply、qsort、median），
+`run_boom_bench_case.sh --bench <name>` 的输出格式同 `run_rocket_bench_case.sh`；细节与验证记录见
 `designs/boom/README.md` 与 `docs/baselines/boom.md`。
 
 ### Rocket SoC 基准（双后端）

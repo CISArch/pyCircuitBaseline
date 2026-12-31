@@ -8,8 +8,8 @@ rocket-chip ece7b9ad5, Chisel 6.7.0 and Scala 2.13.12, then stripped of the prin
 assert statements. `make boom-fir` (`flows/scripts/build_boom_fir.sh`) writes the stripped
 FIRRTL to `.pycircuit_out/boom/fir/` and checks its sha256 against `designs/boom/spec.json`
 (`1502b71c9f029079…`); `BOOM_FIR` names a prebuilt file instead. The build scripts take
-that file and produce three models that run the same bare-metal program suite
-(`designs/boom/programs/soc/`, 13 images, `tohost` at 0x80010000):
+that file and produce three models that run the RV64 bench cases of `workload/benchmarks`,
+the same images the Rocket bench cases run:
 
 | Model | Pipeline | Driver |
 | --- | --- | --- |
@@ -61,53 +61,47 @@ make boom-gold        # flows/scripts/build_boom_gold.sh
 make boom-build       # flows/scripts/build_boom.sh  (FIR2PYC_DIR selects the fir2pyc checkout)
 make boom-verilog     # flows/scripts/build_boom_verilog.sh
 
-B=.pycircuit_out/boom; P=designs/boom/programs/soc
-$B/soc_run +memhex=$P/b_multiply.hex
-flows/scripts/run_boom_suite.sh $B/gold/gold_run results/gold '+sig_dump=sig/gold_{}.sig'
-flows/scripts/compare_boom_results.sh results/gold results/dut sig/dut
+RISCV_GCC=riscv64-unknown-elf-gcc \
+  flows/scripts/run_boom_bench_case.sh --bench coremark --with-golden
 ```
 
-Every driver exits 0 on pass (`tohost == 1`), 2 when the program failed, 3 on
-timeout and 4 on a usage error; its `RESULT:` line carries the cycles from reset
-release to `tohost` and the number of non-zero main-memory words. Usage, plusargs
-and the suite runner are described in `designs/boom/README.md`.
+`run_boom_bench_case.sh` builds the `workload/benchmarks` image of the case, adapts it with
+`designs/boom/tools/bench_image.py` and runs it on the pyCircuit C++ and pyCircuit Verilog
+models, with `--with-golden` also on the golden model. Every backend runs under the
+wall-clock budget `PYC_CASE_BUDGET_MS` and prints an `AUTO_PERF_RESULT` line; a run that does
+not finish in time reports the cycles it reached (`completed: false`). A driver exits 0 on pass,
+2 when the program failed, 3 on timeout or budget and 4 on a usage error; its `RESULT:` line
+carries the cycles from reset release to the verdict. The plusargs are listed in
+`designs/boom/README.md`.
 
 ## Verification
 
 Toolchain: pycc from pyCircuit 797a6e9d (LLVM 19.1.7), fir2pyc with
 CISArch/fir2pyc PR #59, firtool 1.62.0, Verilator 5.050; one process per model.
+The images are the default bench images (`workload/benchmarks`, CoreMark 4
+iterations, mm 24x24x4).
 
-Golden and pyCircuit Verilog agree on all 13 programs: the same cycle count from
-reset release to `tohost`, the same number of non-zero memory words and a
-byte-identical dump of the first 1 MB of main memory.
+Golden and pyCircuit Verilog agree on the six bench cases: the same cycle count from
+reset release to the fetch of the halt address and the pass verdict.
 
-| Program | Cycles to tohost | Non-zero words |
-| --- | ---: | ---: |
-| t_smoke | 7,891 | 33 |
-| t_alu | 715,097 | 347 |
-| t_mem | 1,145,289 | 5,266 |
-| b_towers | 6,982 | 210 |
-| b_multiply | 14,417 | 270 |
-| b_median | 17,841 | 674 |
-| b_vvadd | 22,123 | 668 |
-| b_qsort | 267,222 | 2,168 |
-| b_rsort | 131,362 | 3,461 |
-| b_memcpy | 70,234 | 4,079 |
-| b_matmul | 25,214 | 586 |
-| b_dhrystone | 232,449 | 513 |
-| b_coremark | 2,914,553 | 1,715 |
+| Case | Cycles to halt | Golden | pyCircuit Verilog |
+| --- | ---: | --- | --- |
+| dhrystone | 260,133 | pass | pass |
+| coremark | 1,017,553 | pass | pass |
+| mm | 312,887 | pass | pass |
+| multiply | 149,251 | pass | pass |
+| qsort | 246,703 | pass | pass |
+| median | 67,441 | pass | pass |
 
-Wall time for the whole suite: golden 2 min 09 s, pyCircuit Verilog 3 min 26 s.
-Build time: golden 1 min 26 s; pycc Verilog and Verilator 2 min 49 s.
+Wall time for the six cases: golden 49 s, pyCircuit Verilog 81 s. Build time:
+golden about 1 min; pycc Verilog and Verilator 2 min 45 s.
 
 Build time of the C++ model: `build_boom.sh` 35 min 30 s end to end (`fir2pyc emit` 5.5 min,
 `g++ -O1` about 29 min).
 
-The pyCircuit C++ model (`g++ -O1`, 0.4 to 0.6 kcycles/s, 2.2 GB resident) was run on all 13
-programs. Each program reached `tohost == 1` with the cycles and the non-zero word count of the
-table. The memory dumps of the ten programs from b_median to b_dhrystone and from t_alu to
-b_coremark are byte-identical to the golden ones; t_smoke, b_towers and b_multiply were run
-without a dump.
+The pyCircuit C++ model (`g++ -O1`, about 0.5 kcycles/s, 2.2 GB resident) is about a
+hundred times slower than the Verilator models, so the bench cases report the cycles
+reached within the budget (`completed: false`).
 
 ## Requirements
 
@@ -133,8 +127,8 @@ The files `designs/boom/tools/driver_boom_dhry.cpp`, `tb/tb_boom_dhry.v` and
 hierarchical model whose `tohost` sits at 0x1000. Its one-shot entry
 (`run_boom_dhry.sh`) was removed together with the toolchain it depended on;
 the records below are kept for reference. They describe that harness on its own
-toolchain: with the flow above, `b_dhrystone` runs to completion on all three models
-(see the table above).
+toolchain: with the flow above, the `dhrystone` bench case runs to completion on
+all three models (see the table above).
 
 Toolchain ruling: the only all-green pycc for this design is the
 `pyCircuit-ext-module-v2/build/bin` tree (ext-module feature branch; its

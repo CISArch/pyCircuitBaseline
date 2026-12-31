@@ -1,10 +1,11 @@
-"""Static checks of the imported-BOOM flow: script syntax, tool behaviour and suite images."""
+"""Static checks of the imported-BOOM flow: script syntax, tool behaviour and the bench image adapter."""
 
 from __future__ import annotations
 
 import importlib.util
 import json
 import re
+import struct
 import subprocess
 from pathlib import Path
 from types import ModuleType
@@ -15,17 +16,12 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "flows" / "scripts"
 BOOM_TOOLS = ROOT / "designs" / "boom" / "tools"
 SPEC = json.loads((ROOT / "designs" / "boom" / "spec.json").read_text())
-PROGRAMS = ROOT / "designs" / "boom" / "programs" / "soc"
-SUITE = (
-    "t_smoke t_alu t_mem b_towers b_multiply b_median b_vvadd b_qsort b_rsort "
-    "b_memcpy b_matmul b_dhrystone b_coremark"
-).split()
 
 
 @pytest.mark.parametrize(
     "name",
     ["build_boom_fir.sh", "build_boom.sh", "build_boom_verilog.sh", "build_boom_gold.sh",
-     "run_boom_suite.sh", "compare_boom_results.sh"],
+     "run_boom_bench_case.sh"],
 )
 def test_boom_script_has_valid_bash_syntax(name: str) -> None:
     assert subprocess.run(["bash", "-n", str(SCRIPTS / name)], check=False).returncode == 0
@@ -42,12 +38,28 @@ def test_boom_spec_pins_the_design_sources() -> None:
     assert re.fullmatch(r"[0-9a-f]{64}", SPEC["expected"]["firSha256"])
 
 
-@pytest.mark.parametrize("name", SUITE)
-def test_suite_image_is_one_hex_word_per_line(name: str) -> None:
-    lines = [line.strip() for line in (PROGRAMS / f"{name}.hex").read_text().splitlines() if line.strip()]
+def _bench_image() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("bench_image", BOOM_TOOLS / "bench_image.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_bench_image_moves_dhrystone_to_the_halt_address(tmp_path: Path) -> None:
+    image = bytearray(0x8000)
+    struct.pack_into("<I", image, 0x100, 0x60000737)   # lui t1,0x60000
+    struct.pack_into("<I", image, 0x10C, 0x00100073)   # ebreak
+    module = _bench_image()
+    src, dst = tmp_path / "bench.img", tmp_path / "bench.hex"
+    src.write_bytes(image)
+    module.convert(src, dst)
+    lines = dst.read_text().splitlines()
     assert lines[0] == "@0"
-    for line in lines[1:]:
-        int(line, 16)
+    words = [int(line, 16) for line in lines[1:]]
+    assert words[0x100 // 8] & 0xFFFFFFFF == 0x80010737          # lui t1,0x80010
+    assert words[0x10C // 8] >> 32 == module.jal(0x8000010C, 0x80007F00)
+    assert module.jal(0x8000010C, 0x80007F00) & 0x7F == 0x6F     # jal x0, __halt_ok
 
 
 def _checker() -> ModuleType:

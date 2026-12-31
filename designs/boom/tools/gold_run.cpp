@@ -15,6 +15,8 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "bench_case.hpp"
+
 static VSocTop *top;
 static const char *plusarg(int argc, char **argv, const char *name) {
   for (int i = 1; i < argc; i++)
@@ -46,6 +48,8 @@ int main(int argc, char **argv) {
   uint64_t fe_begin = (s = plusarg(argc, argv, "+fe_begin")) ? strtoull(s, nullptr, 0) : 0;
   uint64_t fe_end = (s = plusarg(argc, argv, "+fe_end")) ? strtoull(s, nullptr, 0) : ~0ull;
   if (!plusarg(argc, argv, "+memhex")) { fprintf(stderr, "need +memhex=<image>\n"); return 4; }
+  BenchCase bench;
+  bench.init((s = plusarg(argc, argv, "+case")) ? s : "bench", "golden");
 
   top = new VSocTop;
   top->clock = 0; top->reset = 1; top->sig_base = 0;
@@ -86,8 +90,10 @@ int main(int argc, char **argv) {
   for (int i = 0; i < reset_cycles; i++) step(1);
   for (uint64_t i = 0; i < maxcycles; i++) {
     step(0);
+    if (bench.tick(cyc)) { rc = 3; break; }
     top->clock = 0; top->eval();
-    uint64_t tohost = top->tohost_word_o;
+    uint64_t tohost = BenchCase::halt(top->arvalid_o != 0, top->araddr_o);
+    if (!tohost) tohost = top->tohost_word_o;
     if (tohost) {
       bool ok = tohost == 1;
       end_cyc = cyc;
@@ -105,11 +111,15 @@ int main(int argc, char **argv) {
       double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
       printf("RESULT: %s — %llu cycles after reset release to tohost, %llu cycles total, %u words scanned, %d non-zero, %.1f kcycles/s (model)\n",
              ok ? "PASS" : "FAIL(code)", (unsigned long long)(end_cyc - reset_cycles), (unsigned long long)cyc, sig_words, nonzero, cyc / secs / 1000.0);
+      bench.report(end_cyc - reset_cycles, true, ok);
       rc = ok ? 0 : 2;
       break;
     }
   }
-  if (rc == 3) printf("RESULT: TIMEOUT — tohost still 0 after %llu cycles\n", (unsigned long long)maxcycles);
+  if (rc == 3) {
+    printf("RESULT: TIMEOUT — tohost still 0 after %llu cycles\n", (unsigned long long)maxcycles);
+    bench.report(cyc - reset_cycles, false, false);
+  }
   if (arf) fclose(arf);
   if (fef) fclose(fef);
   top->final();
