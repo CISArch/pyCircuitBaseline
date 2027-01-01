@@ -126,10 +126,8 @@ disabled the read request trace matches the golden model and qsort passes at 246
   byte-swapped. `build_boom.sh` takes the checkout from `FIR2PYC_DIR`, then
   `flows/fir2pyc` when it contains the change, and otherwise fetches the revision
   pinned in `designs/boom/spec.json` into `.pycircuit_out/boom/fir2pyc`. The
-  submodule points at the fir2pyc that keeps the storage-op names of a module
-  unique (CISArch/fir2pyc PR #62; main at 682c22c names the unused write-only op
-  and the read op of a `DCacheDataArray` lane alike, which pycc rejects with
-  `PYC944 duplicate memory name in module`). With it `mem_1` is the low byte of
+  submodule is at fir2pyc main 0c253c3, which keeps the storage-op names of a
+  module unique (CISArch/fir2pyc PR #62). With it `mem_1` is the low byte of
   a word, so `designs/rocket/tools/driver_bench.cpp` and `tb_rocket_bench.cpp`
   index the byte lanes by their offset in the word. The six Rocket bench cases
   pass on both backends with the cycles measured before the change.
