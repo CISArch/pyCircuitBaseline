@@ -13,7 +13,7 @@ PYC_COMPILER_ROOT ?=
 PWD := $(shell pwd)
 
 .PHONY: all check check-submodules test tools-help clean venv-test \
-	boom-gold boom-build boom-verilog
+	boom-fir boom-bench
 
 all: check
 
@@ -57,20 +57,16 @@ venv-test:
 	@.venv/bin/pip install -q pytest 2>/dev/null || true
 	.venv/bin/python -m pytest -q $(PWD)/tests
 
-# imported BOOM（BoomTrimHarness）：golden / pyCircuit C++ / pyCircuit Verilog 三模型。
-# 需 PYC_COMPILER_ROOT 与 FIRTOOL；fir2pyc 版本要求见 designs/boom/README.md。
-# 设计 FIRRTL 由 make boom-fir 从源码生成（需 JDK 17 与 mill），也可用 BOOM_FIR 指定现成文件。
+# BOOM：上游 rocket-chip TestHarness 加一个 BOOM 核（designs/boom/spec.json），
+# 模型、驱动与参考后端都是 Rocket 基准的那一套。
+# 需 PYC_COMPILER_ROOT 与 FIRTOOL；设计 FIRRTL 由 make boom-fir 从源码生成
+# （需 JDK 17 与 mill），也可用 BOOM_FIR 指定现成文件。
 boom-fir:
 	bash flows/scripts/build_boom_fir.sh
 
-boom-gold:
-	bash flows/scripts/build_boom_gold.sh
-
-boom-build:
-	bash flows/scripts/build_boom.sh
-
-boom-verilog:
-	bash flows/scripts/build_boom_verilog.sh
+# 用法：make boom-bench BENCH=coremark
+boom-bench:
+	bash flows/scripts/run_boom_bench_case.sh --bench $(BENCH) --with-chisel
 
 tools-help:
 	@for t in flows/tools/*.py; do printf '%-50s ' "$$t"; $(PY) "$$t" --help 2>&1 | head -1; done

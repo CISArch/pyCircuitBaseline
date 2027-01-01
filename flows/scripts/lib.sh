@@ -200,7 +200,7 @@ pyc_out_root() {
 # Stripped BOOM FIRRTL: BOOM_FIR when set, else the file build_boom_fir.sh derives from
 # the design sources (generated on first use).
 pyc_boom_fir() {
-  local fir="${BOOM_FIR:-$(pyc_out_root)/boom/fir/BoomTrimHarness.stripped.fir}"
+  local fir="${BOOM_FIR:-$(pyc_out_root)/boom/fir/TestHarness.fir}"
   if [[ -z "${BOOM_FIR:-}" && ! -s "${fir}" ]]; then
     bash "${PYC_ROOT_DIR}/flows/scripts/build_boom_fir.sh"
   fi
@@ -382,29 +382,5 @@ pyc_run_case_backend() {  # <case> <backend> <log> <outer_timeout_s> <budget_ms>
   status="$(sed -n 's/.*"status":"\([^"]*\)".*/\1/p' "${log}" | tail -n 1)"
   [[ "${status}" == "fail" ]] && return 1
   return 0
-}
-
-
-# fir2pyc checkout for the BOOM flow: FIR2PYC_DIR, else flows/fir2pyc when it names
-# the byte lanes of a vector memory by vector index, else the revision pinned in
-# designs/boom/spec.json, fetched into .pycircuit_out/boom/fir2pyc.
-pyc_boom_fir2pyc() {
-  local spec="${PYC_ROOT_DIR}/designs/boom/spec.json" sub="${PYC_ROOT_DIR}/flows/fir2pyc"
-  if [[ -n "${FIR2PYC_DIR:-}" ]] || grep -q '_mem_field_op_name' "${sub}/src/fir2pyc/lower.py" 2>/dev/null; then
-    echo "${FIR2PYC_DIR:-${sub}}"
-    return 0
-  fi
-  local dir="$(pyc_out_root)/boom/fir2pyc" repo revision
-  repo="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["fir2pyc"]["repo"])' "${spec}")"
-  revision="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["fir2pyc"]["revision"])' "${spec}")"
-  echo "[boom] fir2pyc ${revision} -> ${dir}" >&2
-  if [[ ! -d "${dir}/.git" ]]; then
-    git init -q "${dir}"
-    git -C "${dir}" remote add origin "${repo}"
-  fi
-  git -C "${dir}" fetch -q --depth 1 origin "${revision}" \
-    && git -C "${dir}" checkout -q --detach FETCH_HEAD \
-    || pyc_die "cannot fetch fir2pyc ${revision} from ${repo}"
-  echo "${dir}"
 }
 

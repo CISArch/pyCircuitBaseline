@@ -20,7 +20,7 @@
   （上游 BOOM 源码，固定提交）。改动回各自仓库。
 - `designs/` — CPU core 的 pyCircuit 设计（`build()` 入口）+ tb + programs +
   tools。**核心交付物**，改动需保留 `build()` 公共 API。
-  含 imported baseline boom（boom-template v4 MediumBoomTrim，经 fir2pyc 从 FIRRTL
+  含 imported baseline boom（上游 rocket-chip TestHarness 加一个 BOOM 核，经 fir2pyc 从 FIRRTL
   导入）与 rocketchip 的生成入口（见下条）。
 - `designs/rocket/` — **生成入口**：由 fir2pyc 从 `designs/rocket/rocketchip`
   生成（`spec.json` 是契约；`build_rocket.sh` 与 bench 变体属 P3）。
@@ -50,12 +50,10 @@
   `designs/boom/riscv-boom` 与 `designs/boom/scala` 对着 `designs/boom/spec.json` 固定的
   rocket-chip 版本编译并展开，再经 `designs/boom/scripts/strip_fir.py` 去掉 printf / assert；
   生成结果按 spec.json 的 sha256 校验。需要 JDK 17 与 mill；`BOOM_FIR` 可指定现成文件。
-- BOOM 基准走 `flows/scripts/run_boom_bench_case.sh --bench <name>`：镜像与 Rocket 基准同取自
-  `workload/benchmarks`（`lib.sh` 的 `pyc_build_bench_image`），由 `designs/boom/tools/bench_image.py`
-  改写成 BOOM 驱动可加载的形式，各后端在时间预算内运行并输出 `AUTO_PERF_RESULT`。
-- BOOM 流程（`flows/scripts/build_boom.sh`）要求含 fir2pyc PR #61 的 fir2pyc（字节 lane 按向量下标
-  命名）：先取 `FIR2PYC_DIR`，其次含该改动的 `flows/fir2pyc`，否则按 `designs/boom/spec.json` 固定的
-  版本检出到 `.pycircuit_out/boom/fir2pyc`。`flows/fir2pyc` 固定在保持模块内存储算子名字唯一的 fir2pyc
+- BOOM 设计是上游 rocket-chip 的 `TestHarness` 加一个 BOOM 核（`designs/boom/scala/MediumBoomConfig.scala`），
+  系统外围与 Rocket 基准相同；基准入口 `flows/scripts/run_boom_bench_case.sh --bench <name>` 只设置
+  `ROCKET_FIR` / `ROCKET_SPEC` / `ROCKET_OUT` / `BENCH_CASE_DIR` 后转给 `run_rocket_bench_case.sh`，
+  模型、驱动、镜像与参考后端都复用 Rocket 基准的那一套。`flows/fir2pyc` 固定在保持模块内存储算子名字唯一的 fir2pyc
   （CISArch/fir2pyc PR #62）：此时 `mem_1` 是字的低字节，`designs/rocket/tools` 的 `driver_bench.cpp` 与
   `tb_rocket_bench.cpp` 按字节在字内的偏移取 lane；升级子模块时保持这一对应关系。
 
@@ -75,7 +73,7 @@ make check          # 语法 + 纯 Python 工具自检 + 子模块/环境检查�
 make check-submodules  # 只查子模块一致性与环境（python3.11 / FIRTOOL）
 make test           # pytest（纯 Python 部分）
 make boom-fir       # BOOM 设计 FIRRTL（JDK 17 + mill；结果按 designs/boom/spec.json 校验）
-make boom-gold boom-build boom-verilog  # imported BOOM 三模型（需 PYC_COMPILER_ROOT / FIRTOOL）
+make boom-bench BENCH=coremark  # BOOM 基准（需 PYC_COMPILER_ROOT / FIRTOOL / RISCV_GCC）
 ```
 
 ## 提交流程

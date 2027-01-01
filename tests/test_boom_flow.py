@@ -1,28 +1,20 @@
-"""Static checks of the imported-BOOM flow: script syntax, tool behaviour and the bench image adapter."""
+"""Static checks of the BOOM flow: script syntax, the design contract and the FIRRTL post-processing."""
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import re
-import struct
 import subprocess
 from pathlib import Path
-from types import ModuleType
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "flows" / "scripts"
-BOOM_TOOLS = ROOT / "designs" / "boom" / "tools"
 SPEC = json.loads((ROOT / "designs" / "boom" / "spec.json").read_text())
 
 
-@pytest.mark.parametrize(
-    "name",
-    ["build_boom_fir.sh", "build_boom.sh", "build_boom_verilog.sh", "build_boom_gold.sh",
-     "run_boom_bench_case.sh"],
-)
+@pytest.mark.parametrize("name", ["build_boom_fir.sh", "run_boom_bench_case.sh"])
 def test_boom_script_has_valid_bash_syntax(name: str) -> None:
     assert subprocess.run(["bash", "-n", str(SCRIPTS / name)], check=False).returncode == 0
 
@@ -38,52 +30,41 @@ def test_boom_spec_pins_the_design_sources() -> None:
     assert re.fullmatch(r"[0-9a-f]{64}", SPEC["expected"]["firSha256"])
 
 
-def _bench_image() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("bench_image", BOOM_TOOLS / "bench_image.py")
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+def test_boom_spec_names_the_upstream_testbench() -> None:
+    assert SPEC["source"]["upstreamTop"] == "freechips.rocketchip.system.TestHarness"
+    assert SPEC["top"] == "TestHarness"
+    # Fields build_rocket.sh reads from the contract of the design it builds.
+    assert SPEC["expected"]["firSha256"]
+    assert SPEC["fir2pyc"]["commonParams"]["--mem-reg-bank-cap"]
 
 
-def test_bench_image_moves_dhrystone_to_the_halt_address(tmp_path: Path) -> None:
-    image = bytearray(0x8000)
-    struct.pack_into("<I", image, 0x100, 0x60000737)   # lui t1,0x60000
-    struct.pack_into("<I", image, 0x10C, 0x00100073)   # ebreak
-    module = _bench_image()
-    src, dst = tmp_path / "bench.img", tmp_path / "bench.hex"
-    src.write_bytes(image)
-    module.convert(src, dst)
-    lines = dst.read_text().splitlines()
-    assert lines[0] == "@0"
-    words = [int(line, 16) for line in lines[1:]]
-    assert words[0x100 // 8] & 0xFFFFFFFF == 0x80010737          # lui t1,0x80010
-    assert words[0x10C // 8] >> 32 == module.jal(0x8000010C, 0x80007F00)
-    assert module.jal(0x8000010C, 0x80007F00) & 0x7F == 0x6F     # jal x0, __halt_ok
+def test_bench_case_script_runs_the_rocket_flow_on_the_boom_design() -> None:
+    text = (SCRIPTS / "run_boom_bench_case.sh").read_text()
+    assert 'ROCKET_SPEC="${PYC_ROOT_DIR}/designs/boom/spec.json"' in text
+    assert 'ROCKET_FIR="$(pyc_boom_fir)"' in text
+    assert 'BENCH_CASE_DIR="boom_bench_case"' in text
+    assert 'ROCKET_OUT="$(pyc_out_root)/boom/rocket"' in text
+    assert "flows/scripts/run_rocket_bench_case.sh" in text
 
 
-def _checker() -> ModuleType:
-    spec = importlib.util.spec_from_file_location(
-        "check_instance_result_types", BOOM_TOOLS / "check_instance_result_types.py")
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def _check(tmp_path: Path, call_result_type: str) -> int:
-    mlir = tmp_path / "model.mlir"
-    mlir.write_text(
-        "  func.func @child(%a: i8) -> i1 attributes {}\n"
-        f'  %r = pyc.instance %a {{callee = @child, name = "u"}} : (i8) -> {call_result_type}\n',
-        encoding="utf-8",
+def test_strip_fir_removes_verification_statements(tmp_path: Path) -> None:
+    src, dst = tmp_path / "in.fir", tmp_path / "out.fir"
+    src.write_text(
+        "circuit top :\n"
+        "  module top :\n"
+        "    wire x : UInt<8>\n"
+        "    when x :\n"
+        "      printf(clock, UInt<1>(1), \"%x\\n\", x) @[a.scala 1:1]\n"
+        "      assert(clock, x, UInt<1>(\"h1\")) @[a.scala 2:2]\n"
+        "      x <= UInt<8>(0) @[a.scala 3:3]\n"
+        "    wire y : UInt<8>\n"
+        "    node n = x @[a.scala 4:4]\n"
+        "\n"
     )
-    return _checker().main(str(mlir))
-
-
-def test_instance_result_type_check_accepts_the_callee_signature(tmp_path: Path) -> None:
-    assert _check(tmp_path, "i1") == 0
-
-
-def test_instance_result_type_check_rejects_a_mismatch(tmp_path: Path) -> None:
-    assert _check(tmp_path, "i8") == 1
+    subprocess.run(["python3", str(ROOT / "designs/boom/scripts/strip_fir.py"), str(src), str(dst)], check=True)
+    lines = dst.read_text().splitlines()
+    assert lines == [
+        "circuit top :", "  module top :", "    wire x : UInt<8>", "    when x :",
+        "      x <= UInt<8>(0) @[a.scala 3:3]",
+        "    wire y : UInt<8>", "    node n = x @[a.scala 4:4]", "",
+    ]

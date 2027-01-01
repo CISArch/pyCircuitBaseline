@@ -1,106 +1,66 @@
-# designs/boom — imported BOOM (BoomTrimHarness) via fir2pyc → pycc
+# designs/boom — 上游 TestHarness 加 BOOM 核
 
-`BoomTrimHarness` (MediumBOOM on the RocketChip `ExampleRocketSystem` perimeter) is elaborated
-from the pinned upstream sources and built into three models that run the RV64 bench cases of
-`workload/benchmarks`, the same images the Rocket bench cases run:
+本目录**不是手写设计**。BOOM 的 pyCircuit 设计由 [`fir2pyc`](../../flows/fir2pyc)
+从 rocket-chip 上游的 `TestHarness` 生成：
 
-| Model | Path | Binary |
-| --- | --- | --- |
-| Golden | `.fir` → `firtool` → SystemVerilog → Verilator | `.pycircuit_out/boom/gold/gold_run` |
-| pyCircuit C++ | `.fir` → `fir2pyc` → pyc MLIR → `pycc --emit=cpp` → `g++` | `.pycircuit_out/boom/soc_run` |
-| pyCircuit Verilog | the same MLIR → `pycc --emit=verilog` → Verilator | `.pycircuit_out/boom/dut_verilog/dut_verilog_run` |
+```
+designs/boom/riscv-boom（BOOM 源码，git submodule）+ designs/boom/scala（配置）
+        │  flows/scripts/build_boom_fir.sh（rocket-chip 检出 + scalac + ElaborateMain）
+        ▼
+TestHarness.fir（去掉 printf / assert，sha256 见 spec.json）
+        │  flows/scripts/build_rocket.sh（ROCKET_FIR / ROCKET_SPEC 指向本设计）
+        ▼
+启动地址改为 0x80000000 → fir2pyc emit → pyc-opt 检查 → pycc → C++ / Verilog → Rocket 基准的驱动与测试平台
+```
 
-## Contents
+## 设计
 
-| Path | Role |
-| --- | --- |
-| `riscv-boom/` | upstream BOOM sources (git submodule, `riscv-boom/riscv-boom` at 075c6a95c6) |
-| `scala/` | harness: `BoomTrimHarness`, `MediumBoomTrimConfig` and the `ElaborateMain` entry point |
-| `scripts/strip_fir.py` | removes the printf / assert / assume / cover statements (and the `when` blocks they emptied) from the elaborated FIRRTL; no logic line differs |
-| `spec.json` | design contract: pinned revisions, toolchain and the sha256 the generated FIRRTL must have |
-| `tools/bench_image.py` | turns a bench image of `workload/benchmarks` into the `readmemh` file the drivers load (see Bench cases) |
-| `tools/bench_case.hpp` | halt-address detection, wall-clock budget and `AUTO_PERF_RESULT` line of the bench cases |
-| `tools/soc_run.cpp` | pyCircuit C++ driver |
-| `tools/gold_run.cpp` | golden driver (Verilator) |
-| `tools/dut_verilog_run.cpp` | pyCircuit Verilog driver (Verilator) |
-| `tools/gen_gold_tb.py`, `tools/gen_dut_verilog_tb.py` | write the `SocTop.sv` wrapper (loads the image into main memory) and the Verilator filelist |
-| `tools/check_instance_result_types.py` | pre-pycc check: every `pyc.instance` result type against its callee signature |
+顶层是 rocket-chip 上游的 `freechips.rocketchip.system.TestHarness`，配置是
+[`MediumBoomConfig`](scala/MediumBoomConfig.scala)：`WithNMediumBooms(1) ++
+WithCoherentBusTopology ++ BaseConfig`，即 Rocket 基准的 `DefaultConfig` 把 Rocket 核
+换成一个 MediumBOOM 核，系统外围（调试模块、BootROM、时钟中断、MMIO 与从端口）
+与 Rocket 基准相同。
 
-## Build and run
+`designs/boom/scala/ElaborateMain.scala` 是独立的 elaborate 入口，与
+`freechips.rocketchip.diplomacy.Main` 逻辑相同，但不依赖 mill 的 `mainargs`。
+
+这份配置决定 `spec.json` 记录的设计（FIRRTL 的 sha256）；改动任何一项都会得到另一个
+设计，需要重新生成并重新验证。
+
+## 流程
+
+BOOM 基准复用 Rocket 基准的整条流程，只多一个入口脚本：
+
+- `flows/scripts/run_boom_bench_case.sh --bench <name> [--with-chisel]` 设置
+  `ROCKET_FIR`（本设计的 FIRRTL，首次使用时由 `build_boom_fir.sh` 生成）、
+  `ROCKET_SPEC`（本目录的 `spec.json`）、`ROCKET_OUT` 与 `BENCH_CASE_DIR`（产物
+  放在 `.pycircuit_out/boom/` 下，与 Rocket 基准的缓存分开），然后运行
+  `flows/scripts/run_rocket_bench_case.sh`。
+- 模型、驱动、镜像和参考后端都是 Rocket 基准的那一套：启动地址由 BootROM 的
+  `0x10040` 改到 `0x80000000`，镜像直接写入 AXI4RAM，停机地址上的小程序向 MMIO
+  写入标志，各后端读同一个字判定结束；`--with-chisel` 追加 firtool/Verilator 参考
+  后端。
+
+## 契约
+
+- `spec.json`：本设计的生成契约——上游 BOOM 与 rocket-chip 的固定提交、顶层与
+  配置类、工具链版本、期望的 `.fir` 指纹与外部模块清单。`build_boom_fir.sh` 与
+  `build_rocket.sh` 按它校验，不一致必须显式失败，不得静默降级。
+- 生成产物（`.fir` / `.mlir` / C++ / Verilog）**不入库**；只有配置与指纹入库。
+- 本目录**禁止手写设计模块与测试平台**：BOOM 的设计只能由 fir2pyc 从上述 FIRRTL
+  生成，基准只能通过 Rocket 基准的流程运行。
+
+## 入口
 
 ```bash
-export PYC_COMPILER_ROOT=/path/to/pyCircuit   # pycc, runtime headers, runtime/verilog
+export PYC_COMPILER_ROOT=/path/to/pyCircuit
 export FIRTOOL=/path/to/firtool-1.62.0/bin/firtool
+export RISCV_GCC=riscv64-unknown-elf-gcc
+export ROCKET_CHIP_DIR=/path/to/rocket-chip   # 可选：已有的检出，默认克隆到 .pycircuit_out/boom/rocket-chip
 
-make boom-fir        # design sources -> .pycircuit_out/boom/fir/BoomTrimHarness.stripped.fir (JDK 17, mill)
-make boom-gold       # golden
-make boom-build      # fir2pyc emit, instance check, pycc C++ model, driver
-make boom-verilog    # pycc Verilog model and its Verilator driver
+make boom-fir                                   # 设计源码 → .pycircuit_out/boom/fir/TestHarness.fir（需 JDK 17 与 mill）
+make boom-bench BENCH=coremark                 # 一个基准，三个后端
 ```
 
-The scripts are `flows/scripts/build_boom_gold.sh`, `build_boom.sh` and `build_boom_verilog.sh`;
-each takes `--out-dir DIR` (default `.pycircuit_out/boom`). `build_boom.sh` takes the skip words
-`skip-emit`, `skip-check` and `skip-pycc` to keep the artifact of that stage.
-`build_boom_verilog.sh` reuses the `BoomTrimHarness.mlir` written by `build_boom.sh`.
-
-The build scripts take the FIRRTL from `BOOM_FIR` when it is set and otherwise from
-`.pycircuit_out/boom/fir/BoomTrimHarness.stripped.fir`, generating it on first use.
-`build_boom_fir.sh` compiles `riscv-boom/src/main/scala/v4` and `scala/` against the
-assembly jar of the rocket-chip revision pinned in `spec.json` (checked out under
-`.pycircuit_out/boom/rocket-chip` or `ROCKET_CHIP_DIR`; this is not the
-`designs/rocket/rocketchip` pin), elaborates the harness and strips the result. It
-fails when the sha256 differs from `spec.json`.
-
-All drivers take the same plusargs and exit 0 on pass (`tohost == 1`), 2 when the program
-failed, 3 on timeout and 4 on a usage error:
-
-```
-+memhex=<img.hex>       required
-+maxcycles=<n>          default 20000000
-+reset_cycles=<n>      default 100
-+tohost_word=<n>        default 8192
-+tail=<n>               cycles to keep running after tohost, default 50000
-+sig_words=<n>         words of main memory to dump, default 0x20000
-+sig_dump=<file>       write the memory dump here
-```
-
-Keep the default `+tail`: the dump is taken after those extra cycles so that write-back caches
-have flushed their dirty lines to main memory.
-
-## Bench cases
-
-```bash
-RISCV_GCC=riscv64-unknown-elf-gcc flows/scripts/run_boom_bench_case.sh --bench coremark --with-golden
-```
-
-`flows/scripts/run_boom_bench_case.sh --bench <dhrystone|coremark|mm|multiply|qsort|median>` runs
-the `workload/benchmarks` image `run_rocket_bench_case.sh` builds for the same case on the
-pyCircuit C++ and pyCircuit Verilog models; `--with-golden` adds the golden model. The image
-needs `RISCV_GCC`. Every backend gets the wall-clock budget `PYC_CASE_BUDGET_MS` and prints an
-`AUTO_PERF_RESULT` line; a run that does not finish in time reports the cycles it reached
-(`completed: false`).
-
-The bench programs end by jumping to a halt address. The drivers end a run at the first
-instruction fetch of that address, which they see on the memory read channel of the harness
-(0x80007F00 passes, 0x80007E00 fails). Dhrystone does not jump there: `tools/bench_image.py`
-moves its verdict store into main memory and turns its `ebreak` into a jump to the passing
-halt address.
-
-## Requirements
-
-- **fir2pyc**: the image loaders assume the byte lanes of the AXI4RAM are named by vector index
-  (`mem_1` = `data[7:0]`). That naming and the BOOM clock/reset lowering come from
-  CISArch/fir2pyc PR #61. `build_boom.sh` takes the fir2pyc checkout from `FIR2PYC_DIR`,
-  then `flows/fir2pyc` when it contains the change, and otherwise fetches the revision
-  pinned in `spec.json` into `.pycircuit_out/boom/fir2pyc`.
-- **pycc**: the generated models expose `step()`, and the pyCircuit C++ driver advances one cycle
-  with one `dut.step()`, as `designs/rocket/tools/driver_bench.cpp` does. Every `tick_sample()`
-  counts as a rising edge, so the two-level `tick_sample` / `tick_commit` stepping of older
-  models would run two cycles per iteration.
-- `pycc --logic-depth` is 1024 for this design: the deepest combinational cone is 277 levels and
-  the default limit is 32. The flag only lifts the guard; nothing is retimed (WNS 747 / TNS 0).
-
-Wall times on a 32-core machine: golden about 1.5 min; `fir2pyc emit` about 5.5 min, `pycc
---emit=cpp` about 45 s, `g++ -O1` of the single translation unit about 29 min; pycc Verilog and
-Verilator about 3 min. The C++ model runs at about 0.5 kcycles/s. The C++ driver includes the
-generated model, so every driver change recompiles that unit.
+`BOOM_FIR` 可指定现成的 FIRRTL 文件，跳过生成。详细说明与验证记录见
+[`docs/baselines/boom.md`](../../docs/baselines/boom.md)。

@@ -45,8 +45,10 @@ outer_timeout="${PYC_CASE_OUTER_TIMEOUT_S:-90}"
 budget_ms="${PYC_CASE_BUDGET_MS:-60000}"
 warmup_ms="${PYC_CASE_WARMUP_MS:-5000}"
 
-out="$(pyc_out_root)/baselines/rocket_bench_case"
-rocket_out="$(pyc_out_root)/rocket"
+# Another design on this flow (the BOOM tile) keeps its outputs apart through
+# BENCH_CASE_DIR and ROCKET_OUT.
+out="$(pyc_out_root)/baselines/${BENCH_CASE_DIR:-rocket_bench_case}"
+rocket_out="${ROCKET_OUT:-$(pyc_out_root)/rocket}"
 logic_depth="${PYC_OPT_LOGIC_DEPTH:-4096}"
 verilator_opt="${PYC_OPT_VERILATOR_OPT:--O3}"
 jobs="${PYC_OPT_BUILD_JOBS:-$(nproc)}"
