@@ -112,7 +112,8 @@ else
 
   say "firtool: ${bench_fir} -> ${verilog_dir}/TestHarness.v"
   FIRTOOL="${firtool}" bash "${verilog_script}" --fir "${bench_fir}" \
-    --out-dir "${verilog_dir}" || pyc_die "firtool verilog generation failed"
+    --out-dir "${verilog_dir}" --strip-verification \
+    || pyc_die "firtool verilog generation failed"
 
   python3 - "${verilog_dir}/TestHarness.v" "${patched}" <<'PY'
 import sys
@@ -140,7 +141,6 @@ PY
   say "verilator: ${patched} -> ${exe}"
   pyc_verilator_build "${obj_dir}" TestHarness rocket_bench_chisel_vl \
     "-O3 -DNDEBUG -std=c++17 -I${tools_dir}" "${jobs}" \
-    +define+PRINTF_COND=0 \
     "${patched}" "${tools_dir}/SimDTM.v" \
     "${chisel_tools}/EICG_wrapper.v" "${chisel_tools}/plusarg_reader.v" \
     "${chisel_tools}/dpi_stub.cc" "${tb}" \
