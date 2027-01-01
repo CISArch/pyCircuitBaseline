@@ -45,15 +45,15 @@ TestHarness.v（Chisel 参考）→ Verilator（只公开数据/MMIO 两个 Memo
 Verilator 共用同一套镜像、sentinel 协议和 `CaseBudget` 计时：
 
 - 生成与编译：`flows/scripts/build_rocket_chisel.sh`（调用
-  `designs/rocket/rocketchip/scripts/verilog.sh`；只给数据 RAM `Memory[0:33554431]`
+  `designs/rocket/rocketchip/scripts/verilog.sh --strip-verification`，参考模型不含任何
+  `assert`/`printf`，与 fir2pyc 不降这两类语句的口径一致；只给数据 RAM `Memory[0:33554431]`
   和 MMIO RAM `Memory[0:511]` 加 `/*verilator public_flat_rw*/`，显式
   `OPT_FAST/OPT_SLOW/OPT_GLOBAL=-O3`，产物缓存在 `.pycircuit_out/rocket/chisel/`）。
 - 测试台：`tools/tb_rocket_bench_chisel.cpp`（Chisel 顶层只有 `clock/reset`，
   内存为单张 64 位 `Memory`，按字节 o 落在 `Memory[o>>3]` 的 `[8*(o&7)+:8]` 访问）。
 - 黑盒：`tools/SimDTM.v` 复用，`tools/chisel/EICG_wrapper.v`、
   `tools/chisel/plusarg_reader.v` 来自固定 rocket-chip 版本的 resources，
-  `tools/chisel/dpi_stub.cc` 提供空闲 DTM 的 DPI 实现；编译时加
-  `+define+PRINTF_COND=0` 关闭逐指令 trace。
+  `tools/chisel/dpi_stub.cc` 提供空闲 DTM 的 DPI 实现。
 - `flows/scripts/run_rocket_bench_case.sh --with-chisel` 会在原有两后端后追加
   `backend=verilator_chisel` 的 `AUTO_PERF_RESULT`；默认不带旗标时行为不变。
 - 六条 case 三路对比：`flows/scripts/run_rocket_bench_compare.sh` 汇总输出逐
