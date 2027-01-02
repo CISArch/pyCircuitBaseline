@@ -10,16 +10,17 @@
   pyCircuit checkout（见 `flows/scripts/lib.sh`）。
 - 本库存放的是 **CPU baseline** 内容：多颗 core 的设计/参考模型、对拍与性能
   工具、测试、文档。编译器改动不在此存放快照：已进 pyCircuit 分支的引用分支，
-  未进分支的以补丁形式挂在对应设计下（如 `designs/boom/patches/`）。
+  未进分支的以补丁形式挂在对应设计下。
 
 ## 目录职责
 
-- 三个 git submodule 各自放在消费它的目录下，**只读引用，不改内容**：`flows/fir2pyc`
+- 四个 git submodule 各自放在消费它的目录下，**只读引用，不改内容**：`flows/fir2pyc`
   （.fir → pyc MLIR 导入器，main）、`rocketchip`（Chisel → FIRRTL 3.3.0 生成
-  入口，main）、`benchmarks`（基准镜像源，master）。改动回各自仓库。
+  入口，main）、`benchmarks`（基准镜像源，master）、`designs/boom/riscv-boom`
+  （上游 BOOM 源码，固定提交）。改动回各自仓库。
 - `designs/` — CPU core 的 pyCircuit 设计（`build()` 入口）+ tb + programs +
   tools。**核心交付物**，改动需保留 `build()` 公共 API。
-  含 imported baseline boom（boom-template v4 MediumBoomTrim，经 fir2pyc 从 FIRRTL
+  含 imported baseline boom（上游 rocket-chip TestHarness 加一个 BOOM 核，经 fir2pyc 从 FIRRTL
   导入）与 rocketchip 的生成入口（见下条）。
 - `designs/rocket/` — **生成入口**：由 fir2pyc 从 `designs/rocket/rocketchip`
   生成（`spec.json` 是契约；`build_rocket.sh` 与 bench 变体属 P3）。
@@ -29,23 +30,32 @@
 - `flows/tools/verify_*.py`、`summarize_*.py` — 对拍器与性能汇总器（纯 Python）。
 - `tests/` — pytest 测试。
 - 编译器改动 — 本库**不保留编译器源码快照**（原 `compiler-deps/` 已移除）。本库依赖的
-  两处编译器改动：① `pyc-check-cpu-contract` pass（含 `Passes.h` 声明、CMake 与
-  `pycc.cpp` 注册）在 pyCircuit 分支 `riscv_cpu_demo_impl`（尖端 `f7a1020e`）；
-  ② imported BOOM 的工具链补丁在 `designs/boom/patches/`。要用到时回到 pyCircuit
-  checkout 应用并回归。
+  编译器改动 `pyc-check-cpu-contract` pass（含 `Passes.h` 声明、CMake 与
+  `pycc.cpp` 注册）在 pyCircuit 分支 `riscv_cpu_demo_impl`（尖端 `f7a1020e`）。要用到时
+  回到 pyCircuit checkout 应用并回归。
 - `tools/check_submodules.py` — 子模块一致性 + 环境自检，已接入 `make check`。
 
 ## 子模块与环境
 
 - 克隆必须递归：`git clone --recursive`，或 `git submodule update --init --recursive`。
   子模块为空时 `make check` 会失败并打印该修复命令。
-- 子模块只作为引用：**不要**在 三个子模块目录内改文件、不要顺手 commit 子模块指针
+- 子模块只作为引用：**不要**在四个子模块目录内改文件、不要顺手 commit 子模块指针
   （除非专门升级版本，需在 PR 里写明 SHA 变化）。
 - 生成路径（P3 起）：`designs/rocket/rocketchip` → `make fir` →
   `flows/fir2pyc` → `designs/rocket`。fir2pyc 需要 **python3.11**
   （`circt` 只装在 3.11）与 **`FIRTOOL` = firtool 1.62.0**；
   `make check` 检查但只告警，不阻塞（本期构建不依赖）。
 - 分层与职责全图见 `docs/repo-layout.md`。
+- BOOM 设计的 FIRRTL 由 `flows/scripts/build_boom_fir.sh`（`make boom-fir`）生成：把
+  `designs/boom/riscv-boom` 与 `designs/boom/scala` 对着 `designs/boom/spec.json` 固定的
+  rocket-chip 版本编译并展开，再经 `designs/boom/scripts/strip_fir.py` 去掉 printf / assert；
+  生成结果按 spec.json 的 sha256 校验。需要 JDK 17 与 mill；`BOOM_FIR` 可指定现成文件。
+- BOOM 设计是上游 rocket-chip 的 `TestHarness` 加一个 BOOM 核（`designs/boom/scala/MediumBoomConfig.scala`），
+  系统外围与 Rocket 基准相同；基准入口 `flows/scripts/run_boom_bench_case.sh --bench <name>` 只设置
+  `ROCKET_FIR` / `ROCKET_SPEC` / `ROCKET_OUT` / `BENCH_CASE_DIR` 后转给 `run_rocket_bench_case.sh`，
+  模型、驱动、镜像与参考后端都复用 Rocket 基准的那一套。`flows/fir2pyc` 固定在保持模块内存储算子名字唯一的 fir2pyc
+  （CISArch/fir2pyc PR #62）：此时 `mem_1` 是字的低字节，`designs/rocket/tools` 的 `driver_bench.cpp` 与
+  `tb_rocket_bench.cpp` 按字节在字内的偏移取 lane；升级子模块时保持这一对应关系。
 
 ## 开发规则（沿用 pyCircuit 仓库内规则）
 
@@ -62,6 +72,8 @@
 make check          # 语法 + 纯 Python 工具自检 + 子模块/环境检查（无需编译器）
 make check-submodules  # 只查子模块一致性与环境（python3.11 / FIRTOOL）
 make test           # pytest（纯 Python 部分）
+make boom-fir       # BOOM 设计 FIRRTL（JDK 17 + mill；结果按 designs/boom/spec.json 校验）
+make boom-bench BENCH=coremark  # BOOM 基准（需 PYC_COMPILER_ROOT / FIRTOOL / RISCV_GCC）
 ```
 
 ## 提交流程

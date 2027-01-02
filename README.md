@@ -9,7 +9,7 @@ pyCircuit **测试基线库**——基于 pyCircuit DSL 的 RISC-V CPU 核基线
 | baseline | 流水线 / ISA | 说明 |
 |---|---|---|
 | rocketchip | RV64IMA+Zicsr | `designs/rocket/` 为 fir2pyc 生成入口（P3）；手写实现已随 soc_vn 一并移除 |
-| boom | imported (fir2pyc) / RV64 | imported BOOM (MediumBoomTrim) via fir2pyc / RV64 / Dhrystone tohost |
+| boom | imported (fir2pyc) / RV64 | 上游 rocket-chip `TestHarness` 加一个 BOOM 核（MediumBOOM），经 fir2pyc 导入；Chisel 参考 / pyCircuit C++ / pyCircuit Verilog 三个模型运行与 Rocket 基准同一组镜像 |
 
 每个 core 目录（`designs/<core>/`）包含：pyCircuit 设计（`build()`
 入口）、手写/官方参考、tb、programs 与该核的对拍/性能工具。
@@ -25,7 +25,7 @@ pyCircuitBaseline/
 ├── designs/                     # 各 core 的 pyCircuit 设计 + tb + programs + tools
 │   ├── rocket/                 # 【生成入口】由 flows/fir2pyc 从 designs/rocket/rocketchip 生成；
 │   │                           #   当前仅 README.md + spec.json 契约（P3 落地生成）
-│   └── boom/                   # imported BOOM（fir2pyc 导入，Dhrystone tohost）；patches/ = 工具链补丁
+│   └── boom/                   # imported BOOM（上游 TestHarness 加 BOOM 核的配置，经 fir2pyc 导入）
 ├── flows/
 │   ├── scripts/run_*.sh        # 各 core 的生成/编译/对拍/性能入口
 │   └── tools/                  # verify_* 对拍器 + summarize_* 性能汇总器
@@ -40,13 +40,14 @@ pyCircuitBaseline/
 
 ## 克隆（必须 `--recursive`）
 
-三个上游都是 git submodule（分别位于 `flows/fir2pyc`、`designs/rocket/rocketchip`、`workload/benchmarks`），gitlink 已入库：
+四个上游都是 git submodule（分别位于 `flows/fir2pyc`、`designs/rocket/rocketchip`、`workload/benchmarks`、`designs/boom/riscv-boom`），gitlink 已入库：
 
 | 子模块 | URL | branch |
 |---|---|---|
 | `flows/fir2pyc` | https://github.com/CISArch/fir2pyc.git | `main` |
 | `designs/rocket/rocketchip` | https://github.com/CISArch/rocketchip.git | `main` |
 | `workload/benchmarks` | https://github.com/CISArch/pycircuit-benchmarks.git | `master` |
+| `designs/boom/riscv-boom` | https://github.com/riscv-boom/riscv-boom.git | 固定提交，见 `designs/boom/spec.json` |
 
 ```bash
 git clone --recursive https://github.com/CISArch/pyCircuitBaseline.git
@@ -101,8 +102,17 @@ export PYC_COMPILER_ROOT=/path/to/pyCircuit
 
 ### boom 入口
 
-BOOM 的一条龙流程脚本已移除（依赖的 ext-module-v2 pycc 已不存在）。设计源码与
-工具链裁定见 `designs/boom/README.md` 与 `docs/baselines/boom.md`。
+设计是上游 rocket-chip 的 `TestHarness` 加一个 BOOM 核，模型、驱动与参考后端都复用 Rocket 基准的流程。
+
+```bash
+make boom-fir        # 设计源码 → TestHarness.fir（需 JDK 17 与 mill；也可用 BOOM_FIR 指定现成文件）
+make boom-bench BENCH=coremark   # 等价于下面一行
+RISCV_GCC=riscv64-unknown-elf-gcc flows/scripts/run_boom_bench_case.sh --bench coremark --with-chisel
+```
+
+基准程序与 Rocket 基线相同（`workload/benchmarks` 的 dhrystone、coremark、mm、multiply、qsort、median），
+`run_boom_bench_case.sh --bench <name>` 转给 `run_rocket_bench_case.sh`，输出格式相同；细节与验证记录见
+`designs/boom/README.md` 与 `docs/baselines/boom.md`。
 
 ### Rocket SoC 基准（双后端）
 
@@ -121,7 +131,7 @@ CoreMark 默认 `ITERATIONS=4`（`PYC_OPT_BENCH_ITERATIONS` 可覆盖）：10 �
 
 ## 入口与文档
 
-- **Makefile**：`check` / `test` / `boom-dhry` 等入口。
+- **Makefile**：`check` / `test` / `boom-fir` / `boom-bench` 等入口。
 - **AGENTS.md**：库内开发规范（gate-first，语义改动落在 MLIR verifier/pass）。
 - **docs/baselines/**：`boom.md`、`README.md`（索引）；`docs/pgo.md` 为 PGO 构建说明。
 

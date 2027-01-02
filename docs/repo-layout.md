@@ -44,7 +44,7 @@
 
 ## 克隆必须 `--recursive`
 
-三个上游都是 git submodule，gitlink 已入库。**不递归克隆会得到空的
+四个上游都是 git submodule，gitlink 已入库。**不递归克隆会得到空的
 子模块目录**，此时 `make check` 会直接失败并打印修复命令。
 
 ```bash
@@ -60,7 +60,7 @@ make check-submodules        # 或 python3 tools/check_submodules.py --no-remote
 
 `make check` 中新增的子模块检查会校验：
 
-1. `.gitmodules` 声明了三个子模块（路径 + url + branch）；
+1. `.gitmodules` 声明了四个子模块（路径 + url + branch；固定提交的子模块与所属设计的 spec.json 比对）；
 2. 子模块已初始化（各自目录存在且非空）；
 3. index 里的 gitlink（mode 160000）与子模块工作树 HEAD 一致；
 4. gitlink 与 `.gitmodules` 声明分支的**远端尖端**一致（离线时降级为告警）。

@@ -12,7 +12,8 @@ PY := $(if $(PY),$(PY),$(shell cmd=python3.12; command -v $$cmd >/dev/null 2>&1 
 PYC_COMPILER_ROOT ?=
 PWD := $(shell pwd)
 
-.PHONY: all check check-submodules test tools-help clean venv-test
+.PHONY: all check check-submodules test tools-help clean venv-test \
+	boom-fir boom-bench
 
 all: check
 
@@ -26,7 +27,7 @@ check:
 	@test "$(PY_MAJ)" -gt 3 -o \( "$(PY_MAJ)" -eq 3 -a "$(PY_MIN)" -ge 10 \) || \
 		{ echo "需要 Python >= 3.10（当前 $(PY_VER)）；用 PY=python3.12 重跑"; exit 1; }
 	@echo "== [check] 编译所有 .py (python $(PY_VER)) =="
-	@find . -name '*.py' -not -path './.git/*' -not -path './flows/fir2pyc/*' -not -path './designs/rocket/rocketchip/*' -not -path './workload/benchmarks/*' -print0 | xargs -0 $(PY) -m py_compile
+	@find . -name '*.py' -not -path './.git/*' -not -path './flows/fir2pyc/*' -not -path './designs/rocket/rocketchip/*' -not -path './workload/benchmarks/*' -not -path './designs/boom/riscv-boom/*' -not -path './.pycircuit_out/*' -print0 | xargs -0 $(PY) -m py_compile
 	@echo "== [check] bash 语法 =="
 	@for s in $$(find flows/scripts -name '*.sh'); do bash -n "$$s"; done
 	@echo "== [check] 工具 --help 冒烟 =="
@@ -55,6 +56,17 @@ venv-test:
 	@test -d .venv || $(PY) -m venv .venv
 	@.venv/bin/pip install -q pytest 2>/dev/null || true
 	.venv/bin/python -m pytest -q $(PWD)/tests
+
+# BOOM：上游 rocket-chip TestHarness 加一个 BOOM 核（designs/boom/spec.json），
+# 模型、驱动与参考后端都是 Rocket 基准的那一套。
+# 需 PYC_COMPILER_ROOT 与 FIRTOOL；设计 FIRRTL 由 make boom-fir 从源码生成
+# （需 JDK 17 与 mill），也可用 BOOM_FIR 指定现成文件。
+boom-fir:
+	bash flows/scripts/build_boom_fir.sh
+
+# 用法：make boom-bench BENCH=coremark
+boom-bench:
+	bash flows/scripts/run_boom_bench_case.sh --bench $(BENCH) --with-chisel
 
 tools-help:
 	@for t in flows/tools/*.py; do printf '%-50s ' "$$t"; $(PY) "$$t" --help 2>&1 | head -1; done

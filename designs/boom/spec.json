@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "name": "boom",
+  "top": "TestHarness",
+  "language": "pyc",
+  "source": {
+    "kind": "chisel-firrtl",
+    "repo": "https://github.com/riscv-boom/riscv-boom.git",
+    "submodule": "designs/boom/riscv-boom",
+    "upstream": "riscv-boom/riscv-boom@075c6a95c6327fcd5cb0ed900fa7a083e6c71703",
+    "scalaSources": [
+      "designs/boom/riscv-boom/src/main/scala/v4",
+      "designs/boom/scala"
+    ],
+    "harness": "designs/boom/scala (package boomtrim: MediumBoomConfig)",
+    "upstreamTop": "freechips.rocketchip.system.TestHarness",
+    "upstreamConfig": "boomtrim.MediumBoomConfig",
+    "rocketChip": {
+      "repo": "https://github.com/chipsalliance/rocket-chip.git",
+      "upstream": "chipsalliance/rocket-chip@ece7b9ad544b07df39cd13b6fd7236562a26355d",
+      "assembly": "mill rocketchip[6.7.0].assembly",
+      "note": "BOOM uses its own rocket-chip pin; designs/rocket pins 052ab7b5. The BOOM sources are compiled against this assembly jar."
+    },
+    "toolchain": {
+      "jdk": "17",
+      "mill": "0.11.1",
+      "scala": "2.13.12",
+      "chisel": "6.7.0"
+    },
+    "generateCommand": "make boom-fir",
+    "produceFir": ".pycircuit_out/boom/fir/TestHarness.fir",
+    "postProcess": "designs/boom/scripts/strip_fir.py removes printf, assume, assert, cover and the when blocks they leave empty"
+  },
+  "fir2pyc": {
+    "module": "src.fir2pyc.cli",
+    "subcommand": "emit",
+    "firtoolVersion": "1.62.0",
+    "circtVersion": "1.62.0",
+    "firtoolEnv": "FIRTOOL",
+    "commonParams": {
+      "--top": "TestHarness",
+      "--mem-reg-bank-cap": 64
+    },
+    "variant": "bench",
+    "note": "flows/scripts/build_rocket.sh emits the bench variant: SimDTM, EICG_wrapper and plusarg_reader are stubbed as constants and the BootROM reset vector is retargeted to 0x80000000, as for the Rocket bench."
+  },
+  "expected": {
+    "firrtlVersion": "3.3.0",
+    "firPath": ".pycircuit_out/boom/fir/TestHarness.fir",
+    "firSha256": "9242d2ec06f03a50805abb49e8ddd5047b52ca1054ec6b7d0d652630b2f74783",
+    "firBytes": 65087079,
+    "rawSha256": "eceb60828c234612f08d86e3d74c7630601edd6480225a3a390c33cd3b17fb76",
+    "modules": 753,
+    "extmodules": {
+      "SimDTM": 1,
+      "EICG_wrapper": 1,
+      "plusarg_reader": 77
+    },
+    "note": "The FIRRTL text carries source locations in @[...]; the sources are compiled through paths relative to the repository root, so the digest does not depend on where the repository is checked out."
+  }
+}

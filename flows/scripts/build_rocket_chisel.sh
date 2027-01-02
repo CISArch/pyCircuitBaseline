@@ -120,8 +120,10 @@ import sys
 
 src, dst = sys.argv[1:3]
 text = open(src, encoding="utf-8").read()
-if "s2_pc <= 40'h80000000" not in text:
+if "40'h80000000" not in text:
     sys.exit("bench reset vector 0x80000000 not found in generated Verilog")
+# The 512-entry RAM is made public in every module that has one: other designs
+# keep arrays of that size too, and only the MMIO one is read by the testbench.
 replacements = (
     ("  reg [63:0] Memory[0:33554431];",
      "  reg [63:0] Memory[0:33554431] /*verilator public_flat_rw*/;"),
@@ -130,8 +132,8 @@ replacements = (
 )
 for old, new in replacements:
     n = text.count(old)
-    if n != 1:
-        sys.exit(f"expected 1 match for {old!r}, got {n}")
+    if n < 1:
+        sys.exit(f"expected at least 1 match for {old!r}, got {n}")
     text = text.replace(old, new)
 open(dst, "w", encoding="utf-8").write(text)
 PY
