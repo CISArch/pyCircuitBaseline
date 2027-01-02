@@ -2,7 +2,7 @@
 # BOOM design source -> FIRRTL 3.3.0 for the pinned revision.
 #
 #   designs/boom/riscv-boom (upstream sources) + designs/boom/scala (BOOM tile config)
-#     --rocket-chip assembly + scalac + ElaborateMain-->  TestHarness.fir
+#     --rocket-chip assembly + scalac + diplomacy.Main-->  TestHarness.fir
 #     --designs/boom/scripts/strip_fir.py-------------->  TestHarness.fir (stripped)
 #
 # The design is the upstream rocket-chip TestHarness with a BOOM tile in the
@@ -104,7 +104,7 @@ mkdir -p "${out}/fir" "${out}/fir-raw"
 say "elaborate ${TOP} with ${CONFIG}"
 (
   cd "${rc}" && java -Xss64m -Xmx16g -cp "${classes}:${jar}:${rc}/src/main/resources" \
-    boomtrim.ElaborateMain "${out}/fir-raw" "${TOP}" "${CONFIG}"
+    freechips.rocketchip.diplomacy.Main --dir "${out}/fir-raw" --top "${TOP}" --config "${CONFIG}"
 ) > "${out}/elaborate.log" 2>&1 \
   || { tail -n 30 "${out}/elaborate.log" >&2; pyc_die "elaboration failed (see ${out}/elaborate.log)"; }
 fir="${out}/fir/TestHarness.fir"

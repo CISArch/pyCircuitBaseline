@@ -5,7 +5,7 @@
 
 ```
 designs/boom/riscv-boom（BOOM 源码，git submodule）+ designs/boom/scala（配置）
-        │  flows/scripts/build_boom_fir.sh（rocket-chip 检出 + scalac + ElaborateMain）
+        │  flows/scripts/build_boom_fir.sh（rocket-chip 检出 + scalac + 上游 diplomacy.Main）
         ▼
 TestHarness.fir（去掉 printf / assert，sha256 见 spec.json）
         │  flows/scripts/build_rocket.sh（ROCKET_FIR / ROCKET_SPEC 指向本设计）
@@ -20,9 +20,6 @@ TestHarness.fir（去掉 printf / assert，sha256 见 spec.json）
 WithCoherentBusTopology ++ BaseConfig`，即 Rocket 基准的 `DefaultConfig` 把 Rocket 核
 换成一个 MediumBOOM 核，系统外围（调试模块、BootROM、时钟中断、MMIO 与从端口）
 与 Rocket 基准相同。
-
-`designs/boom/scala/ElaborateMain.scala` 是独立的 elaborate 入口，与
-`freechips.rocketchip.diplomacy.Main` 逻辑相同，但不依赖 mill 的 `mainargs`。
 
 这份配置决定 `spec.json` 记录的设计（FIRRTL 的 sha256）；改动任何一项都会得到另一个
 设计，需要重新生成并重新验证。

@@ -12,10 +12,9 @@
       "designs/boom/riscv-boom/src/main/scala/v4",
       "designs/boom/scala"
     ],
-    "harness": "designs/boom/scala (package boomtrim: MediumBoomConfig, ElaborateMain)",
+    "harness": "designs/boom/scala (package boomtrim: MediumBoomConfig)",
     "upstreamTop": "freechips.rocketchip.system.TestHarness",
     "upstreamConfig": "boomtrim.MediumBoomConfig",
-    "elaborateMain": "boomtrim.ElaborateMain",
     "rocketChip": {
       "repo": "https://github.com/chipsalliance/rocket-chip.git",
       "upstream": "chipsalliance/rocket-chip@ece7b9ad544b07df39cd13b6fd7236562a26355d",
